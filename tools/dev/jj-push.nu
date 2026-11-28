@@ -1,4 +1,4 @@
-# `jj push [bookmark...]` (a repo alias the dev shell sets up): push only a described, non-empty
+# `jj push [bookmark...]` (a repo-level jj alias; see CLAUDE.md): push only a described, non-empty
 # stack whose JVM tests pass. With no bookmarks, pushes the ones at the working copy's parent.
 # The decisions are in push-checks.nu; this only gathers what jj and Gradle report and acts on it.
 use push-checks.nu *

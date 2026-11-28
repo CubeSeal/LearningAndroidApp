@@ -59,13 +59,6 @@
           ANDROID_HOME = "${androidSdk}/libexec/android-sdk";
           ANDROID_SDK_ROOT = "${androidSdk}/libexec/android-sdk";
           JAVA_HOME = "${jdk.home}";
-
-          # The repo-scoped `jj push` alias (tools/dev/jj-push.nu). jj keeps repo config outside the
-          # repo, so it can't be committed; the shell sets it each time it loads instead.
-          shellHook = ''
-            jj config set --repo aliases.push \
-              '["util", "exec", "--", "nu", "'"$PWD"'/tools/dev/jj-push.nu"]' >/dev/null
-          '';
         };
       }
     );

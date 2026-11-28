@@ -16,11 +16,14 @@ This repo is managed with [Jujutsu (`jj`)](https://jj-vcs.github.io/) on top of 
 
 - **Finish a change with `jj commit -m "…"`**, which describes it and starts the next in one step —
   not `jj describe` then `jj new`, where a second `jj new` leaves an empty, undescribed commit.
-- **Push with `jj push [bookmark…]`** (the dev shell sets the alias; `tools/dev/jj-push.nu`). It
+- **Push with `jj push [bookmark…]`** (`tools/dev/jj-push.nu`, behind a repo-level jj alias). It
   refuses undescribed or empty commits, a working copy with changes, a bookmark the tests wouldn't
   cover, and a JVM test run that failed or ran nothing; then it runs `jj git push`. With no
   bookmarks it pushes those at `@-`. Raw `jj git push` asks for permission (`.claude/settings.json`).
   It runs the JVM tests only: a change to Room or Android code also needs the device tests first.
+- **After cloning, set the alias once.** jj never reads aliases from files inside a repo, so it
+  lives in the repo-level config outside it:
+  `jj config set --repo aliases.push '["util", "exec", "--", "bash", "-c", "exec nu \"$JJ_WORKSPACE_ROOT/tools/dev/jj-push.nu\" \"$@\"", "jj-push"]'`
 
 ## How to work here: improve the system, not just the code
 
