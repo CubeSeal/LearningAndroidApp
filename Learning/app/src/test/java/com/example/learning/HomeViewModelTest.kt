@@ -346,20 +346,23 @@ class HomeViewModelTest {
             assertEquals(listOf("trip-300"), vm.associatedStopTimes.value.map { it.second.stopTimesRecord.tripId })
         }
 
-    // Home syncs on creation and on pull-to-refresh; with no network the sync throws. That must not
-    // take the app down, and the refresh should still finish and re-fetch location.
+    // Home syncs the timetable on creation and on pull-to-refresh, and GitHub can refuse (offline, rate
+    // limiting) while the TfNSW feeds still answer. The failed sync mustn't take the app down or cut
+    // the refresh short: the timetable stays and the delays still update.
     @Test
-    fun `a refresh while offline keeps the departures and stops refreshing`() = runTest(rule.dispatcher) {
-        val gtfsStaticRepository = FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar)
-        gtfsStaticRepository.goOffline()
-        val locationRepo = FakeLocationSource(stopLoc)
-        val vm = HomeViewModel(buildTransitInfo(gtfsStaticRepository = gtfsStaticRepository, locationRepo = locationRepo))
+    fun `a refresh GitHub refuses keeps the timetable and still updates realtime`() = runTest(rule.dispatcher) {
+        val (vm, fakeStaticSource, fakeRealtimeSource) = buildVm(
+            departures = listOf(dep("100", "Downtown")),
+            realtime = listOf(realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 60))),
+        )
+        fakeStaticSource.goOffline()
+        fakeRealtimeSource.changeData(listOf(realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 300))))
 
         vm.refresh()
 
         assertFalse(vm.isRefreshing.value)
-        assertEquals(2, vm.associatedStopTimes.value.size)
-        assertEquals(2, locationRepo.freshFixRequests)
+        assertEquals("trip-100", vm.onlyDeparture.stopTimesRecord.tripId)
+        assertEquals(Duration.ofSeconds(300), vm.onlyDeparture.realtimeStopTimesRecord?.stopTimeDelay)
     }
 
     // --- Follow-my-location toggle ---
