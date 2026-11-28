@@ -18,6 +18,7 @@ import com.example.learning.repos.SettingsSource
 import com.example.learning.repos.StaticGtfsSource
 import com.example.learning.repos.StopTimesRecord
 import com.example.learning.repos.TransitMode
+import com.example.learning.repos.syncKeepingCurrentOnFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -431,11 +432,11 @@ class TransitInfo(
         getGlobbedStopById(stopId)?.let { updateFocusedBusStop(it) }
     }
 
+    // A failed sync mustn't escape: it would crash the ViewModel scope that launched the refresh.
     suspend fun refresh() {
-        gtfsStaticRepository.syncGtfsDatabase(
-            ghOwner = GTFS_GH_OWNER,
-            ghRepo = GTFS_GH_REPO
-        )
+        syncKeepingCurrentOnFailure {
+            gtfsStaticRepository.syncGtfsDatabase(ghOwner = GTFS_GH_OWNER, ghRepo = GTFS_GH_REPO)
+        }
         locationRepo.requestFreshFix()
     }
 

@@ -341,6 +341,22 @@ class HomeViewModelTest {
             assertEquals(listOf("trip-300"), vm.associatedStopTimes.value.map { it.second.stopTimesRecord.tripId })
         }
 
+    // Home syncs on creation and on pull-to-refresh; with no network the sync throws. That must not
+    // take the app down, and the refresh should still finish and re-fetch location.
+    @Test
+    fun `a refresh while offline keeps the departures and stops refreshing`() = runTest(rule.dispatcher) {
+        val gtfsStaticRepository = FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar)
+        gtfsStaticRepository.goOffline()
+        val locationRepo = FakeLocationSource(stopLoc)
+        val vm = HomeViewModel(buildTransitInfo(gtfsStaticRepository = gtfsStaticRepository, locationRepo = locationRepo))
+
+        vm.refresh()
+
+        assertFalse(vm.isRefreshing.value)
+        assertEquals(2, vm.associatedStopTimes.value.size)
+        assertEquals(2, locationRepo.freshFixRequests)
+    }
+
     // --- Follow-my-location toggle ---
 
     private val stop2Loc = LatLon(-33.9, 151.3)

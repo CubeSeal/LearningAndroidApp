@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import com.example.learning.db.GtfsDatabase
 import com.example.learning.db.StopTimeWithDetails
 import com.example.learning.db.StopWithGlobbedInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -287,8 +288,22 @@ internal suspend fun bootstrapGtfs(
     sync: suspend () -> Unit,
 ): GtfsValidation {
     if (validate() is GtfsValidation.Ok) return GtfsValidation.Ok
-    runCatching { sync() }  // an offline/IO failure folds into the re-validate below, not a crash
+    syncKeepingCurrentOnFailure(sync)  // an offline failure folds into the re-validate below
     return validate()
+}
+
+/**
+ * Runs [sync], keeping the database we have if it fails (offline, GitHub refusing us). Cancellation
+ * still propagates, so a cancelled caller stops rather than carrying on as if the sync had failed.
+ */
+internal suspend fun syncKeepingCurrentOnFailure(sync: suspend () -> Unit) {
+    try {
+        sync()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("GtfsSync", "Static DB sync failed; keeping the current one", e)
+    }
 }
 
 /**
@@ -507,6 +522,10 @@ class FakeStaticGtfsSource(
     // A newer release on GitHub: the world the next sync swaps in.
     private var published: (() -> Unit)? = null
 
+    // No network (or GitHub refusing us): a sync throws, as the real one does on an IO failure.
+    private var online = true
+    fun goOffline() { online = false }
+
     fun publish(
         globbedStops: List<GlobbedStopRecord> = this.globbedStops,
         scheduledStopTimes: List<ScheduledStopTime> = this.scheduledStopTimes,
@@ -566,6 +585,7 @@ class FakeStaticGtfsSource(
         force: Boolean,
         onProgress: (bytesRead: Long, totalBytes: Long) -> Unit,
     ) {
+        if (!online) throw java.io.IOException("offline")
         published?.let {
             it()
             published = null
