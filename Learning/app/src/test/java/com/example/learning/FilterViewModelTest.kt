@@ -26,8 +26,8 @@ class FilterViewModelTest {
     @get:Rule val rule = MainDispatcherRule()
 
     private val stopLoc = LatLon(-33.8688, 151.2093)
-    private val soon = LocalDateTime.now().plusHours(1)
-    private val today = LocalDate.now()
+    private val soon = testNow.plusHours(1)
+    private val today = testNow.toLocalDate()
     private val calendar = ServiceCalendar(mapOf(today to setOf("svc")))
     private val stopId = "G1"
 

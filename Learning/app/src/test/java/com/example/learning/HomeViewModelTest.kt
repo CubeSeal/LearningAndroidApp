@@ -35,8 +35,8 @@ class HomeViewModelTest {
     @get:Rule val rule = MainDispatcherRule()
 
     private val stopLoc = LatLon(-33.8688, 151.2093)
-    private val soon = LocalDateTime.now().plusHours(1)
-    private val today = LocalDate.now()
+    private val soon = testNow.plusHours(1)
+    private val today = testNow.toLocalDate()
     // The schedule world: every departure below belongs to service "svc", which runs today.
     private val calendar = ServiceCalendar(mapOf(today to setOf("svc")))
     private val todayAndTomorrow = ServiceCalendar(mapOf(today to setOf("svc"), today.plusDays(1) to setOf("svc")))
@@ -96,7 +96,7 @@ class HomeViewModelTest {
         val gtfsRealtimeRepository = FakeRealtimeSource(realtime)
         val locationRepo = FakeLocationSource(location)
         val settingsRepo = FakeSettingsSource()
-        val clock = FakeClockSource()
+        val clock = FakeClockSource(testNow)
         val appForeground = FakeAppForegroundSource()
 
         val transitInfo = buildTransitInfo(gtfsStaticRepository, gtfsRealtimeRepository, locationRepo, settingsRepo, clock, appForeground)
@@ -696,7 +696,7 @@ class HomeViewModelTest {
     ) = RealtimeTripInfo(
         id = "entity-1",
         tripId = "trip-100",
-        updatedAt = LocalDateTime.now(),
+        updatedAt = testNow,
         stopUpdates = stopUpdates.toList(),
         vehicleLicencePlate = "ABC123",
         status = status,
