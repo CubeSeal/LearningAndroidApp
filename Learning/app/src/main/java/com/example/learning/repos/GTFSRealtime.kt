@@ -15,7 +15,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 /**
  * One stop of a realtime trip update. The feed gives a delay, an absolute [departure], or both; the
@@ -148,7 +147,7 @@ fun FeedEntity.toRealtimeTripInfo(): RealtimeTripInfo? =
     tripId = tripUpdate.trip.tripId,
     updatedAt = LocalDateTime.ofInstant(
         Instant.ofEpochSecond(tripUpdate.timestamp),
-        ZoneId.systemDefault()
+        AGENCY_TIME_ZONE
     ),
     // NO_DATA stops are dropped, so their departures join no realtime and read as timetable-only.
     stopUpdates = tripUpdate.stopTimeUpdateList
@@ -161,7 +160,7 @@ fun FeedEntity.toRealtimeTripInfo(): RealtimeTripInfo? =
                     it.stopId,
                     delaySeconds = if (event.hasDelay()) event.delay else null,
                     departure = if (event.hasTime()) {
-                        LocalDateTime.ofInstant(Instant.ofEpochSecond(event.time), ZoneId.systemDefault())
+                        LocalDateTime.ofInstant(Instant.ofEpochSecond(event.time), AGENCY_TIME_ZONE)
                     } else null,
                 )
             } else {

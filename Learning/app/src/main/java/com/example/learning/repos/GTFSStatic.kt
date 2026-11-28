@@ -27,12 +27,21 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 
 /** GitHub repo the prebuilt GTFS DB releases are published to (see [GtfsStaticRepository.syncGtfsDatabase]). */
 const val GTFS_GH_OWNER = "CubeSeal"
 const val GTFS_GH_REPO = "LearningAndroidApp"
+
+/**
+ * The feed's `agency_timezone`. Every time the app shows or compares is wall-clock time here, whatever
+ * zone the phone is set to.
+ */
+val AGENCY_TIME_ZONE: ZoneId = ZoneId.of("Australia/Sydney")
 
 data class LatLon(val latitude: Double, val longitude: Double)
 
@@ -108,27 +117,35 @@ data class ScheduledStopTime(
     val dropOffAllowed: Boolean = true,
 )
 
-fun ScheduledStopTime.on(serviceDay: LocalDate): StopTimesRecord = StopTimesRecord(
-    tripId = tripId,
-    serviceDate = serviceDay,
-    departureTime = serviceDay.atStartOfDay() + departureOffset,
-    arrivalTime = serviceDay.atStartOfDay() + arrivalOffset,
-    sequence = sequence,
-    routeId = routeId,
-    serviceId = serviceId,
-    tripHeadsign = tripHeadsign,
-    routeShortName = routeShortName,
-    routeLongName = routeLongName,
-    routeType = routeType,
-    globbedStopId = globbedStopId,
-    globbedStopName = globbedStopName,
-    stopId = stopId,
-    stopName = stopName,
-    stopLoc = stopLoc,
-    wheelchairBoarding = wheelchairBoarding,
-    pickupAllowed = pickupAllowed,
-    dropOffAllowed = dropOffAllowed,
-)
+// GTFS times are offsets from noon minus 12h on the service day: midnight, except on the days the
+// clocks change, when it's an hour either side.
+private fun LocalDate.gtfsTimeOrigin(): ZonedDateTime =
+    atTime(LocalTime.NOON).atZone(AGENCY_TIME_ZONE).minusHours(12)
+
+fun ScheduledStopTime.on(serviceDay: LocalDate): StopTimesRecord {
+    val origin = serviceDay.gtfsTimeOrigin()
+    return StopTimesRecord(
+        tripId = tripId,
+        serviceDate = serviceDay,
+        departureTime = (origin + departureOffset).toLocalDateTime(),
+        arrivalTime = (origin + arrivalOffset).toLocalDateTime(),
+        sequence = sequence,
+        routeId = routeId,
+        serviceId = serviceId,
+        tripHeadsign = tripHeadsign,
+        routeShortName = routeShortName,
+        routeLongName = routeLongName,
+        routeType = routeType,
+        globbedStopId = globbedStopId,
+        globbedStopName = globbedStopName,
+        stopId = stopId,
+        stopName = stopName,
+        stopLoc = stopLoc,
+        wheelchairBoarding = wheelchairBoarding,
+        pickupAllowed = pickupAllowed,
+        dropOffAllowed = dropOffAllowed,
+    )
+}
 
 /** Which services run on each date, as materialised by the converter into `service_dates`. */
 @Immutable

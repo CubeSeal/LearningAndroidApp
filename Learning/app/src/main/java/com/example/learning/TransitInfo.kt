@@ -2,6 +2,7 @@ package com.example.learning
 
 import android.util.Log
 import androidx.compose.runtime.Immutable
+import com.example.learning.repos.AGENCY_TIME_ZONE
 import com.example.learning.repos.AppForegroundSource
 import com.example.learning.repos.ClockSource
 import com.example.learning.repos.GTFS_GH_OWNER
@@ -219,7 +220,7 @@ class TransitInfo(
     private val scope: CoroutineScope,
 ) {
     val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
-        .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES))
+        .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now(AGENCY_TIME_ZONE).truncatedTo(ChronoUnit.MINUTES))
 
     // The day times are labelled against ("Tomorrow 1:30 AM"); moves on at midnight with the clock.
     val today: StateFlow<LocalDate> = currentMinute

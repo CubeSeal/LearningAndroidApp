@@ -6,12 +6,14 @@ import com.example.learning.repos.ServiceCalendar
 import com.example.learning.repos.StopTimesRecord
 import com.example.learning.repos.TransitMode
 import com.example.learning.repos.departuresFrom
+import com.example.learning.repos.on
 import com.example.learning.repos.parseGtfsOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class DeparturesFromTest {
     private val monday = LocalDate.of(2026, 10, 19)
@@ -38,6 +40,19 @@ class DeparturesFromTest {
     )
 
     private fun Sequence<StopTimesRecord>.times() = map { it.departureTime }.toList()
+
+    // GTFS counts a service day's times from noon minus 12h, not midnight. On the night Sydney's clocks
+    // go forward (2am becomes 3am), 26:30 is two and a half hours past 2am standard time — 3:30am on the
+    // wall; 2:30am never happens.
+    @Test
+    fun `an after-midnight time on the night the clocks go forward is on the wall clock`() {
+        val saturdayBeforeDaylightSaving = LocalDate.of(2026, 10, 3)
+
+        assertEquals(
+            LocalDateTime.of(2026, 10, 4, 3, 30),
+            row("svc", "26:30:00").on(saturdayBeforeDaylightSaving).departureTime,
+        )
+    }
 
     @Test
     fun `parses offsets past 24 hours`() {

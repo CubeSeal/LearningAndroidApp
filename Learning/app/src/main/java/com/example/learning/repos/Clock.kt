@@ -6,19 +6,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
+import java.time.Clock
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-/** Wall-clock time, behind a seam so tests can move it forward. */
+/** Wall-clock time in [AGENCY_TIME_ZONE], behind a seam so tests can move it forward. */
 interface ClockSource {
     /** The current minute, emitted again each time a new one starts. */
     val currentMinute: Flow<LocalDateTime>
 }
 
-class SystemClockSource : ClockSource {
+class SystemClockSource(systemClock: Clock = Clock.systemDefaultZone()) : ClockSource {
+    private val agencyClock = systemClock.withZone(AGENCY_TIME_ZONE)
+
     override val currentMinute: Flow<LocalDateTime> = flow {
         while (true) {
-            val now = LocalDateTime.now()
+            val now = LocalDateTime.now(agencyClock)
             emit(now.truncatedTo(ChronoUnit.MINUTES))
             val nextMinute = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
             delay(ChronoUnit.MILLIS.between(now, nextMinute))

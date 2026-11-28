@@ -11,9 +11,7 @@ import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 class RealtimeDecodingTest {
     private fun entity(vararg stops: StopTimeUpdate) = FeedEntity.newBuilder()
@@ -58,7 +56,7 @@ class RealtimeDecodingTest {
     }
 
     @Test
-    fun `an absolute departure time is kept`() {
+    fun `an absolute departure time is kept, in Sydney time whatever zone the phone is set to`() {
         val epoch = 1_792_501_381L
         val stop = StopTimeUpdate.newBuilder()
             .setStopId("S1")
@@ -70,10 +68,10 @@ class RealtimeDecodingTest {
                 RealtimeStopUpdate(
                     "S1",
                     delaySeconds = null,
-                    departure = LocalDateTime.ofInstant(Instant.ofEpochSecond(epoch), ZoneId.systemDefault()),
+                    departure = LocalDateTime.of(2026, 10, 21, 0, 3, 1),
                 )
             ),
-            entity(stop).toRealtimeTripInfo()?.stopUpdates,
+            onAPhoneSetToUtc { entity(stop).toRealtimeTripInfo()?.stopUpdates },
         )
     }
 
