@@ -51,6 +51,9 @@
             androidSdk
             jdk
             pkgs.kotlin-language-server
+            # Version control and the dev scripts in tools/dev/.
+            pkgs.jujutsu
+            pkgs.nushell
           ];
 
           ANDROID_HOME = "${androidSdk}/libexec/android-sdk";
