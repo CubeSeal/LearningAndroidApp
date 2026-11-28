@@ -511,8 +511,7 @@ class GtfsStaticRepository(
             }
 
             // ── Swap into Room ───────────────────────────────────────
-            GtfsDatabase.replaceWith(context, dbFile)
-            fileRepository.deleteFile(tempDbName)
+            GtfsDatabase.replaceWith(context, dbFile)  // moves dbFile into place
 
             _serviceCalendar = null
 

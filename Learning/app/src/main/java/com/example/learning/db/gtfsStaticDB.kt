@@ -1,6 +1,7 @@
 package com.example.learning.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
@@ -12,10 +13,16 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 // ═════════════════════════════════════════════════════════════════════
 // Entities
@@ -498,47 +505,81 @@ interface GtfsDao {
 internal abstract class GtfsDatabase : RoomDatabase() {
     abstract fun gtfsDao(): GtfsDao
 
+    /**
+     * Each database is its own numbered file in `files/gtfs/`, so a swap opens the new one beside
+     * the old rather than deleting a file an open instance is still reading, and only one copy is
+     * kept once the old one closes.
+     */
     companion object {
-        private const val DB_NAME = "gtfs.db"
+        private const val DIRECTORY = "gtfs"
+        private val FILE_NAME = Regex("""gtfs-(\d+)\.db""")
+        // From before numbered files: the download, and Room's own copy of it in databases/.
+        private const val LEGACY_DOWNLOAD = "gtfs_downloaded.db"
+        private const val LEGACY_ROOM_COPY = "gtfs.db"
 
         @Volatile
         private var instance: GtfsDatabase? = null
 
+        private val closingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         fun getInstance(context: Context): GtfsDatabase =
             instance ?: synchronized(this) {
-                instance ?: buildDatabase(context).also { instance = it }
+                instance ?: open(context, newestFileRemovingOthers(context)).also { instance = it }
             }
 
-        private fun buildDatabase(context: Context): GtfsDatabase {
-            val downloaded = File(context.filesDir, "gtfs_downloaded.db")
-            val builder = if (downloaded.exists()) {
-                Room.databaseBuilder(context, GtfsDatabase::class.java, DB_NAME)
-                    .createFromFile(downloaded)
-            } else {
-                Room.databaseBuilder(context, GtfsDatabase::class.java, DB_NAME)
+        /**
+         * Swap in [newDbFile]: moved, not copied, beside the current database and opened before any
+         * reader is pointed at it. The old one is closed and deleted only after [closeOldAfter], so a
+         * read already under way on it can finish; that happens in the background, and the returned
+         * job is it, so the caller (a refresh) needn't wait it out.
+         */
+        suspend fun replaceWith(context: Context, newDbFile: File, closeOldAfter: Duration = 10.seconds): Job {
+            val new = withContext(Dispatchers.IO) {
+                val target = numberedFile(context, (numberedFiles(context).maxOfOrNull { it.first } ?: 0) + 1)
+                if (!newDbFile.renameTo(target)) {
+                    newDbFile.copyTo(target)
+                    newDbFile.delete()
+                }
+                open(context, target)
             }
-            return builder.fallbackToDestructiveMigration(false).build()
+            val old = synchronized(this) { instance.also { instance = new } }
+            return closingScope.launch {
+                if (old == null) return@launch
+                delay(closeOldAfter)
+                closeAndDelete(old)
+            }
         }
 
-        /** Close current instance and swap in a new DB file. */
-        suspend fun replaceWith(context: Context, newDbFile: File) {
-            val old: GtfsDatabase?
-            synchronized(this) {
-                // Stage the new file BEFORE touching the live instance —
-                // if copy fails, the old DB stays up.
-                val target = File(context.filesDir, "gtfs_downloaded.db")
-                newDbFile.copyTo(target, overwrite = true)
+        private fun open(context: Context, file: File): GtfsDatabase =
+            Room.databaseBuilder(context, GtfsDatabase::class.java, file.absolutePath)
+                .fallbackToDestructiveMigration(false)
+                .build()
 
-                old = instance
-                instance = null
-                context.deleteDatabase(DB_NAME)
-                // Next getInstance() rebuilds from the new gtfs_downloaded.db.
+        private fun closeAndDelete(db: GtfsDatabase) {
+            val file = db.openHelper.databaseName?.let(::File)
+            db.close()
+            file?.let { SQLiteDatabase.deleteDatabase(it) }  // with its -wal, -shm and -journal
+        }
+
+        private fun directory(context: Context) = File(context.filesDir, DIRECTORY).apply { mkdirs() }
+
+        private fun numberedFile(context: Context, number: Long) = File(directory(context), "gtfs-$number.db")
+
+        private fun numberedFiles(context: Context): List<Pair<Long, File>> =
+            directory(context).listFiles().orEmpty().mapNotNull { file ->
+                FILE_NAME.matchEntire(file.name)?.let { it.groupValues[1].toLong() to file }
             }
-            // Let in-flight suspend queries finish before pulling the rug.
-            old?.let {
-                delay(500)
-                withContext(Dispatchers.IO) { it.close() }
-            }
+
+        // At startup nothing holds an older file, so any left (the process died mid-swap) go now.
+        // An install from before numbered files brings its download in as the first.
+        private fun newestFileRemovingOthers(context: Context): File {
+            File(context.filesDir, LEGACY_DOWNLOAD).takeIf { it.exists() }
+                ?.renameTo(numberedFile(context, 1))
+            context.deleteDatabase(LEGACY_ROOM_COPY)
+
+            val files = numberedFiles(context).sortedBy { it.first }.map { it.second }
+            files.dropLast(1).forEach { SQLiteDatabase.deleteDatabase(it) }
+            return files.lastOrNull() ?: numberedFile(context, 1)
         }
     }
 }
