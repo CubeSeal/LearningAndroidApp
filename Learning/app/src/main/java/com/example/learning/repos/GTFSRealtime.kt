@@ -189,5 +189,12 @@ class FakeRealtimeSource(
     // The feed moving on between polls, e.g. a delay growing.
     fun changeData(data: List<RealtimeTripInfo>) { busData = data }
 
-    override suspend fun getRealtimeData(): List<RealtimeTripInfo> = busData
+    // Each fetch downloads the whole feed, so tests count them.
+    var fetches = 0
+        private set
+
+    override suspend fun getRealtimeData(): List<RealtimeTripInfo> {
+        fetches++
+        return busData
+    }
 }

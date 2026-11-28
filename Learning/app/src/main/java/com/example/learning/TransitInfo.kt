@@ -21,6 +21,7 @@ import com.example.learning.repos.TransitMode
 import com.example.learning.repos.syncKeepingCurrentOnFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -284,11 +285,14 @@ class TransitInfo(
             .launchIn(scope)
     }
 
-    // Polled every minute so delays stay current while the phone sits still. A location update still
-    // refetches too: pull-to-refresh requests a fresh fix, and that's what makes it refresh realtime.
+    // Asked for by a refresh, which mustn't rely on the location changing: standing still, it won't.
+    private val realtimeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    // Polled every minute so delays stay current, and on refresh. Not on location updates: while
+    // following they arrive every few seconds, and each fetch downloads both feeds whole.
     // The latest feed's trips by trip id, as mergeRealtime looks them up.
     val realtime: StateFlow<Map<String, RealtimeTripInfo>> =
-        merge(currentMinute, locationRepo.currentLocation).mapLatest {
+        merge(currentMinute.map { }, realtimeRequests).mapLatest {
             gtfsRealtimeRepository.getRealtimeData().associateBy { it.tripId }
         }.stateIn(
             scope = scope,
@@ -438,6 +442,7 @@ class TransitInfo(
             gtfsStaticRepository.syncGtfsDatabase(ghOwner = GTFS_GH_OWNER, ghRepo = GTFS_GH_REPO)
         }
         locationRepo.requestFreshFix()
+        realtimeRequests.emit(Unit)
     }
 
     suspend fun searchStops(globbedStopName: String): List<GlobbedStopRecord> {

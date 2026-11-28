@@ -209,7 +209,7 @@ class HomeViewModelTest {
         val afterMidnight = today.atStartOfDay().plusHours(25).plusMinutes(30)
         val (vm, _) = buildVm(listOf(dep("100", "Downtown", at = afterMidnight)))
         vm.navEvents.test {
-            vm.onDepartureClicked(vm.associatedStopTimes.value.single().second)
+            vm.onDepartureClicked(vm.onlyDeparture)
             assertEquals(today.toString(), (awaitItem() as HomeNavEvent.OpenTrip).date)
             cancelAndIgnoreRemainingEvents()
         }
@@ -671,16 +671,25 @@ class HomeViewModelTest {
         )
     }
 
+    // trip-100's update as the feed reports it: one entity, varied by its stop updates and status.
+    private fun realtimeForTrip100(
+        vararg stopUpdates: RealtimeStopUpdate,
+        status: RealtimeTripStatus = RealtimeTripStatus.Scheduled,
+    ) = RealtimeTripInfo(
+        id = "entity-1",
+        tripId = "trip-100",
+        updatedAt = LocalDateTime.now(),
+        stopUpdates = stopUpdates.toList(),
+        vehicleLicencePlate = "ABC123",
+        status = status,
+    )
+
+    private val HomeViewModel.onlyDeparture get() = associatedStopTimes.value.single().second
+
     // The realtime feed only describes a trip's current run; the same trip id tomorrow has no realtime yet.
     @Test
     fun `realtime attaches to a trip's next run only`() = runTest(rule.dispatcher) {
-        val realtime = RealtimeTripInfo(
-            id = "entity-1",
-            tripId = "trip-100",
-            updatedAt = LocalDateTime.now(),
-            stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = 60)),
-            vehicleLicencePlate = "ABC123",
-        )
+        val realtime = realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 60))
         val (vm, _) = buildVm(
             departures = listOf(dep("100", "Downtown")),
             serviceCalendar = todayAndTomorrow,
@@ -695,22 +704,46 @@ class HomeViewModelTest {
     // The phone stays put (no location update), so only the minute tick can pick up the new delay.
     @Test
     fun `realtime refreshes on the minute tick`() = runTest(rule.dispatcher) {
-        val realtime = RealtimeTripInfo(
-            id = "entity-1",
-            tripId = "trip-100",
-            updatedAt = LocalDateTime.now(),
-            stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = 60)),
-            vehicleLicencePlate = "ABC123",
-        )
+        val realtime = realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 60))
         val (vm, _, fakeRealtimeSource, _, _, fakeClockSource) = buildVm(
             departures = listOf(dep("100", "Downtown")),
             realtime = listOf(realtime),
         )
-        val delay = { vm.associatedStopTimes.value.single().second.realtimeStopTimesRecord?.stopTimeDelay }
+        val delay = { vm.onlyDeparture.realtimeStopTimesRecord?.stopTimeDelay }
         assertEquals(Duration.ofSeconds(60), delay())
 
-        fakeRealtimeSource.changeData(listOf(realtime.copy(stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = 300)))))
+        fakeRealtimeSource.changeData(listOf(realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 300))))
         fakeClockSource.advanceMinutes()
+        assertEquals(Duration.ofSeconds(300), delay())
+    }
+
+    // Following location delivers a fix every few seconds; each realtime fetch is a full download of
+    // both feeds, so walking around must not trigger one.
+    @Test
+    fun `moving location does not refetch realtime`() = runTest(rule.dispatcher) {
+        val (vm, _, fakeRealtimeSource, fakeLocationSource) = buildVm(stops = listOf(stop, stop2))
+        val before = fakeRealtimeSource.fetches
+
+        fakeLocationSource.changeLocation(stop2Loc)
+        fakeLocationSource.changeLocation(stopLoc)
+
+        assertEquals(before, fakeRealtimeSource.fetches)
+        assertTrue(vm.followLocation.value)
+    }
+
+    // Standing still, a pull-to-refresh lands on the same location, so it has to ask for realtime itself.
+    @Test
+    fun `refresh picks up new realtime without moving`() = runTest(rule.dispatcher) {
+        val realtime = realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 60))
+        val (vm, _, fakeRealtimeSource) = buildVm(
+            departures = listOf(dep("100", "Downtown")),
+            realtime = listOf(realtime),
+        )
+        val delay = { vm.onlyDeparture.realtimeStopTimesRecord?.stopTimeDelay }
+
+        fakeRealtimeSource.changeData(listOf(realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 300))))
+        vm.refresh()
+
         assertEquals(Duration.ofSeconds(300), delay())
     }
 
@@ -731,7 +764,7 @@ class HomeViewModelTest {
     fun `a departure with no realtime shows only its timetabled time`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(departures = listOf(dep("100", "Downtown")))
 
-        assertEquals(DepartureTimeDisplay.TimetableOnly, vm.associatedStopTimes.value.single().second.timeDisplay)
+        assertEquals(DepartureTimeDisplay.TimetableOnly, vm.onlyDeparture.timeDisplay)
     }
 
     @Test
@@ -739,17 +772,11 @@ class HomeViewModelTest {
         val (vm, _) = buildVm(
             departures = listOf(dep("100", "Downtown")),
             realtime = listOf(
-                RealtimeTripInfo(
-                    id = "entity-1",
-                    tripId = "trip-100",
-                    updatedAt = LocalDateTime.now(),
-                    stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = 120)),
-                    vehicleLicencePlate = "ABC123",
-                )
+                realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 120))
             ),
         )
 
-        assertEquals(DepartureTimeDisplay.Moved, vm.associatedStopTimes.value.single().second.timeDisplay)
+        assertEquals(DepartureTimeDisplay.Moved, vm.onlyDeparture.timeDisplay)
     }
 
     // Under a minute renders as the same clock time, so there's nothing to strike through.
@@ -758,17 +785,11 @@ class HomeViewModelTest {
         val (vm, _) = buildVm(
             departures = listOf(dep("100", "Downtown")),
             realtime = listOf(
-                RealtimeTripInfo(
-                    id = "entity-1",
-                    tripId = "trip-100",
-                    updatedAt = LocalDateTime.now(),
-                    stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = 30)),
-                    vehicleLicencePlate = "ABC123",
-                )
+                realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 30))
             ),
         )
 
-        assertEquals(DepartureTimeDisplay.OnTime, vm.associatedStopTimes.value.single().second.timeDisplay)
+        assertEquals(DepartureTimeDisplay.OnTime, vm.onlyDeparture.timeDisplay)
     }
 
     // Sydney Trains' replacement trips give an absolute time with a placeholder delay of 0; the time is
@@ -778,17 +799,11 @@ class HomeViewModelTest {
         val (vm, _) = buildVm(
             departures = listOf(dep("100", "Downtown")),
             realtime = listOf(
-                RealtimeTripInfo(
-                    id = "entity-1",
-                    tripId = "trip-100",
-                    updatedAt = LocalDateTime.now(),
-                    stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = 0, departure = soon.plusMinutes(5))),
-                    vehicleLicencePlate = "ABC123",
-                )
+                realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = 0, departure = soon.plusMinutes(5)))
             ),
         )
 
-        val departure = vm.associatedStopTimes.value.single().second
+        val departure = vm.onlyDeparture
         assertEquals(Duration.ofMinutes(5), departure.realtimeStopTimesRecord?.stopTimeDelay)
         assertEquals(DepartureTimeDisplay.Moved, departure.timeDisplay)
     }
@@ -801,14 +816,7 @@ class HomeViewModelTest {
             departures = listOf(dep("100", "Downtown")),
             serviceCalendar = todayAndTomorrow,
             realtime = listOf(
-                RealtimeTripInfo(
-                    id = "entity-1",
-                    tripId = "trip-100",
-                    updatedAt = LocalDateTime.now(),
-                    stopUpdates = emptyList(),
-                    vehicleLicencePlate = "",
-                    status = RealtimeTripStatus.Cancelled,
-                )
+                realtimeForTrip100(status = RealtimeTripStatus.Cancelled)
             ),
         )
 
@@ -823,16 +831,10 @@ class HomeViewModelTest {
         val (vm, _) = buildVm(
             departures = listOf(dep("100", "Downtown")),
             realtime = listOf(
-                RealtimeTripInfo(
-                    id = "entity-1",
-                    tripId = "trip-100",
-                    updatedAt = LocalDateTime.now(),
-                    stopUpdates = listOf(RealtimeStopUpdate("S1", delaySeconds = null, skipped = true)),
-                    vehicleLicencePlate = "ABC123",
-                )
+                realtimeForTrip100(RealtimeStopUpdate("S1", delaySeconds = null, skipped = true))
             ),
         )
 
-        assertEquals(DepartureTimeDisplay.Skipped, vm.associatedStopTimes.value.single().second.timeDisplay)
+        assertEquals(DepartureTimeDisplay.Skipped, vm.onlyDeparture.timeDisplay)
     }
 }
