@@ -82,6 +82,57 @@ TFNSW_API_KEY=<key> gradle run    # downloads GTFS, builds gtfs.db.gz locally
 
 ## Architecture
 
+### Module layout: vertical, not horizontal
+
+The author's standing rule for every project: **group code by what it does, not by what kind of
+thing it is.** From Gabriella Gonzalez's
+[module organization guidelines](https://www.haskellforall.com/2021/05/module-organization-guidelines-for.html):
+a *vertical* module holds one area of functionality whole — its types, logic, errors and
+rendering — while a *horizontal* one holds one kind of code for everything (`Types`, `Constants`,
+`Lib`). Her reasons, which hold here too: vertical modules can be split off as their own package or
+program, a change lands in one module instead of touching every one, and the build only redoes what
+depends on the change. Horizontal modules are so coupled that no subset is useful on its own.
+
+**The test for a package: could it be lifted out as its own Gradle module or program** with only
+its own code and the slices it imports? `tools/gtfs-converter/` is the model — a whole program
+whose only contract with the app is the database it produces.
+
+- **Name a package for a piece of the domain** (`departures`, `realtime`, `stops`), never for a
+  kind of code (`repos`, `db`, `ui`, `models`, `types`, `utils`, `constants`, `helpers`).
+- **A slice owns everything for its job:** its records, its `<Thing>Source` seam with the real
+  implementation and the fake, its Room pieces, its ViewModel and its screen. Layering
+  (data → ViewModel → composable, below) still holds — *inside* each slice, as files, not as
+  top-level packages.
+- **Slices depend on each other one way.** No cycles between packages; if two slices need each
+  other, the shared part is a third slice or belongs to one of them.
+- **Code shared by several slices is a slice of its own**, named for what it is — the platform
+  seams (clock, location, foreground, files), the design system (theme, headers, loading/empty
+  screens) — not a grab-bag `common`/`shared`.
+- **Expose little.** What other slices don't use is `internal` or `private`.
+- **The app root is the thin `main`:** `Application.kt` wiring, `AppStartup`, `MainActivity`'s
+  navigation and `AppViewModelProvider` compose the slices and hold no domain logic of their own.
+- Tests mirror the slice they test.
+
+**Where the app stands (2026-11-28): horizontal.** Packages are `repos/`, `db/`, `ui/` and a root
+holding every ViewModel, and the symptoms are the ones Gonzalez describes:
+`repos/GTFSStatic.kt` mixes coordinates, transit modes, timetable stitching, stop ranking,
+database validation, startup bootstrap, the GitHub release location and the repository;
+`TransitInfo.kt` holds filters, saved stops and the realtime merge besides the pipeline; and
+`repos/Settings.kt` imports `SavedStopEntry`/`TransitFilterOptions` from the root while the root
+imports `repos` — a package cycle.
+
+The slices it is heading toward (a proposal, to revise as moves show better seams):
+`departures` (undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time),
+`stops` (globbed stops, `closestTo`, search, the pick-stop screen), `realtime` (the feed, decoding,
+the merge), `filters` (`TransitFilterOptions`, the filter screen), `savedstops`, `trips`,
+`gtfsdb` (Room schema, database files, validation, release download — the app's half of the
+converter contract), `platform` (the device seams) and `designsystem`; `TransitInfo` shrinks to
+the orchestration that joins them.
+
+**Move toward it as you go, not in one rewrite.** When a change touches misplaced code, the
+refactor step moves that code into its slice; each move is its own behaviour-preserving jj change
+with the tests green. New code goes straight into its slice — never into `repos/`, `db/` or `ui/`.
+
 ### Data flow (single direction)
 
 ```
