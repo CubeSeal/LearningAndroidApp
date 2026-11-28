@@ -14,6 +14,23 @@ The repo has two independent Gradle projects:
 
 This repo is managed with [Jujutsu (`jj`)](https://jj-vcs.github.io/) on top of a git backend. Use `jj` commands (`jj st`, `jj diff`, `jj log`, `jj new`, `jj describe`), not `git` commands, for normal work. There is no "staging" — the working copy is itself a commit (`@`). Do not run `git commit`/`git add`.
 
+## How to work here: improve the system, not just the code
+
+This file is part of the development *system*. When working here surfaces a better way of working,
+it goes into this file (as its own jj change) so the next session starts from it.
+
+- **Check, don't predict.** If you don't know whether something fails, is slow, is unused or is safe,
+  find out — run it, time it, grep it, read it — before saying so or building on it. A prediction
+  is stated as one and then checked. (A claim that wall-clock fixtures failed on Sydney's
+  clock-change days drove a plan before anyone ran them on that day; they passed.)
+- **Friction is a signal, not an obstacle.** A slow loop, repeated rework or the same mistake twice
+  means the system needs changing; don't work around it. Stop, find the root cause (Deming: the
+  system produces the result — plan, do, study, act), remove the cause, and record the fix here.
+  Device tests taking minutes per run was a sign that logic was living where only a device could
+  reach it, not something to wait out.
+- **For a problem worth it, spin off the `deming` agent** (`.claude/agents/deming.md`) with the
+  facts — what happened, measurements, what was tried — and act on its root-cause analysis.
+
 ## Commands
 
 All app commands run from inside `Learning/`:
@@ -97,10 +114,18 @@ Every change is red → green → refactor, and the refactor step is not optiona
 done, or described as a jj change, until it has had a refactor pass. (The `tdd` skill has the
 general method; this is how it applies here.)
 
+- **Test list first, then one test at a time.** Before any test, list the behaviours the change
+  should have (and the existing ones it must not break), and show it when the change isn't trivial.
+  The behaviour is the user's to specify: if the intent is unclear, ask rather than invent it. Then
+  turn **one** item into a test and take it all the way round the loop before writing the next —
+  writing several tests up front and making them pass in turn is the batching Beck warns against.
 - **Red, for the right reason.** Run the new test and read the failure: it should fail on the
   behaviour it specifies, not on setup. Prefer a behavioural red to a compile error — add the new
   parameter or type with no behaviour first, then watch the assertion fail. A test added to pin
   behaviour that already passes is checked by temporarily reverting the fix and seeing it go red.
+  Expected values are worked out independently — by hand, as literals — never computed with the
+  production code under test or copied from its output; that makes the test agree with whatever
+  the code does.
 - **Green, simply.** The smallest change that passes, with no tidying mixed in ("make it run,
   *then* make it right").
 - **Refactor, across everything the change touched** — production code *and* tests, keeping every
@@ -115,6 +140,38 @@ general method; this is how it applies here.)
   code — e.g. `advanceUntilIdle()` doesn't run `backgroundScope` work (use `runCurrent()`), and
   `runTest`'s virtual time makes a `delay` grace period pass instantly.
 
+### What a test specifies
+
+- **A test states a behaviour someone cares about, and its name says it** in the domain's words:
+  `a trip opens scrolled to the stop you tapped`, not `scrollTarget points at the focused stop's row
+  index`. No "operation" tests — `onX updates x`, `field defaults to false`, set-membership checks —
+  that only restate an assignment; they pin the code's shape, so they break on refactors and catch
+  nothing. One behaviour gets one test, not one per internal step of computing it.
+- **Tests are deterministic.** No wall-clock time in a test or fixture (`LocalDateTime.now()`,
+  `LocalDate.now()`): pin a fixed date and start `FakeClockSource` at it, so a test passes or
+  fails the same way on any day — including the two a year Sydney's clocks change.
+- **Counting calls on a fake is for a cost at a real boundary only** — "walking around doesn't
+  re-download the realtime feeds" (`FakeRealtimeSource.fetches`) is a behaviour, because the call
+  *is* the cost. Elsewhere assert what the user would see, not how many times something was asked.
+
+### Seams, real things and device tests
+
+Add a seam (a `<Thing>Source` interface with a fake) only where the real thing is **slow,
+nondeterministic or unreachable on the JVM**: network, GPS, the clock, the app lifecycle, the
+settings DataStore. Everywhere else test against the real thing — plain Kotlin at its own API
+(`departuresFrom`, `bootstrapGtfs`, `toRealtimeTripInfo`). File reads and writes go through the
+`FileSource` seam, and JVM tests use `FakeFileRepository` rather than touching the disk, so the suite
+stays fast; only device tests that open real SQLite files write to disk.
+Seams stay narrow, and a fake models its boundary's behaviour over a small world; it never
+re-implements a library (SQL, Room, the file system). When logic would otherwise have to be
+written twice — once in SQL, once in a fake — move it into one Kotlin function both call.
+
+Device tests (`src/androidTest/`, `@RunWith(AndroidJUnit4::class)`, Room built with
+`Room.inMemoryDatabaseBuilder` or on a file, given `ApplicationProvider`'s context) are for what only real SQLite
+through Room can show: the schema, real queries, opening and swapping database files. Keep them
+thin, with the decisions around them in JVM-tested Kotlin — they take minutes, so they can't drive
+a red-green loop.
+
 ### Test boundary rule (humble-object regime)
 
 **ViewModels own all UI state and actions — composables are dumb renderers.** The test drives ViewModels directly as plain JVM objects, never rendering any Compose UI. Robolectric is gone.
@@ -127,20 +184,12 @@ general method; this is how it applies here.)
 
 **Cross-screen behaviour = two real ViewModels sharing one `TransitInfo`.** A saved-stop tap landing on Home is tested by constructing both `SavedStopsViewModel` and `HomeViewModel` over the same `TransitInfo` and asserting on the *Home* VM's flows. **Script the lifecycle beats the real screen would emit** — `onScreenResumed()` between two selections stands in for the composable's `ON_RESUME` forwarding after the round trip to Home. That call is part of the user's journey, not scaffolding to dodge the latch.
 
-**What belongs in JVM tests (`src/test/`)**:
-- `HomeViewModelTest`, `PickStopViewModelTest`, `SavedStopsViewModelTest`, `TripsViewModelTest` — drive VMs directly via `runTest(rule.dispatcher)` + Turbine; construct `TransitInfo` from `Fake*Source` doubles with `scope = backgroundScope`.
-- `BootstrapGtfsTest` — pure function, no Android deps.
-- Canonical pure/library functions (`departuresFrom`/`parseGtfsOffset` in `DeparturesFromTest`, `transitModeOf`) tested at their own API.
-
-**What belongs in instrumented tests (`src/androidTest/`)**:
-- `GtfsValidationTest`, `ServiceDatesReadTest` — use `Room.inMemoryDatabaseBuilder(ApplicationProvider…)` which requires a real Android context. `@RunWith(AndroidJUnit4::class)`, no `@Config`.
-
 > **Do NOT** (anti-patterns that must not come back):
 > - Re-introduce Robolectric / `ActivityScenario` / `createEmptyComposeRule` in `src/test/` — the point of humble objects is that this is no longer needed.
 > - Read or call `TransitInfo` from a test — no `transitInfo.someFlow.value`, no `transitInfo.selectSavedStop(…)`. Unconditional, not just inside Compose: go through the VM that owns the action and assert on a VM flow or the fake.
 > - Add `@Config(sdk=[34])` / `@RunWith(RobolectricTestRunner)` anywhere in `src/test/`.
 
-**How VM tests are wired.** Each test class has **one `buildVm` helper returning a destructurable `TestDependencies`** — the VM plus all four fakes, so a test can drive the fakes and assert on them without hand-rolling the wiring. The world is seeded from a shared default dataset (`standardDepartures`) and varied by parameter (`departures`, `stops`, `location`):
+**How VM tests are wired.** Each test class has **one `buildVm` helper returning a destructurable `TestDependencies`** — the VM plus every fake it was built over, so a test can drive the fakes and assert on them without hand-rolling the wiring. The world is seeded from a shared default dataset (`standardDepartures`) and varied by parameter (`departures`, `stops`, `location`):
 
 ```kotlin
 // MainDispatcherRule sets Dispatchers.Main to UnconfinedTestDispatcher — viewModelScope uses it.
