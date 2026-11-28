@@ -32,6 +32,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
+import kotlin.math.cos
+import kotlin.math.pow
 
 /** GitHub repo the prebuilt GTFS DB releases are published to (see [GtfsStaticRepository.syncGtfsDatabase]). */
 const val GTFS_GH_OWNER = "CubeSeal"
@@ -43,7 +45,15 @@ const val GTFS_GH_REPO = "LearningAndroidApp"
  */
 val AGENCY_TIME_ZONE: ZoneId = ZoneId.of("Australia/Sydney")
 
-data class LatLon(val latitude: Double, val longitude: Double)
+data class LatLon(val latitude: Double, val longitude: Double) {
+    // For ranking places by how far they are from here, as the closest-stops query does: squared, in
+    // degrees of latitude, with longitude scaled to this latitude.
+    fun squaredDistanceInLatitudeDegreesTo(other: LatLon): Double {
+        val latitudeDelta = other.latitude - latitude
+        val longitudeDelta = other.longitude - longitude
+        return latitudeDelta * latitudeDelta + longitudeScaleSquaredAt(latitude) * longitudeDelta * longitudeDelta
+    }
+}
 
 /**
  * The transport mode a departure belongs to, derived from GTFS `route_type`. The schedule DB merges
@@ -253,6 +263,10 @@ data class StopRecord(
     val wheelchairBoarding: Boolean
 )
 
+// How much shorter a degree of longitude is than one of latitude at [latitude], squared, for ranking by
+// distance on the ground with squared differences in degrees (accurate enough at stop-to-stop scale).
+fun longitudeScaleSquaredAt(latitude: Double): Double = cos(Math.toRadians(latitude)).pow(2)
+
 fun parseGtfsOffset(time: String): Duration {
     val (hours, mins, secs) = time.trim().split(":").map { it.toLong() }
     return Duration.ofHours(hours).plusMinutes(mins).plusSeconds(secs)
@@ -379,7 +393,9 @@ class GtfsStaticRepository(
         //  is very likely that queries near a train station will get globbed together and you'll get less than the
         //  arg length.
         return gtfsDao
-            .getNearestStopsWithGlobbedStops(location.latitude, location.longitude, length)
+            .getNearestStopsWithGlobbedStops(
+                location.latitude, location.longitude, longitudeScaleSquaredAt(location.latitude), length,
+            )
             .collateToGlobbedStopRecord()
     }
 
@@ -566,13 +582,7 @@ class FakeStaticGtfsSource(
         val sortedStopsWithGlobbedInfo = globbedStops
             // Just a custom tuple to keep the globbed Stop with the stopRecord for later conversion
             .flatMap { it.stopRecords.map { stopRecord -> stopRecord to (it.globbedStopId to it.globbedStopName)}}
-            .sortedBy {
-                val stopLon = it.first.stopLoc.longitude
-                val stopLat = it.first.stopLoc.latitude
-                val userLat = location.latitude
-                val userLon = location.longitude
-                ((stopLat - userLat) * (stopLat - userLat) + (stopLon - userLon) * (stopLon - userLon))
-            }
+            .sortedBy { location.squaredDistanceInLatitudeDegreesTo(it.first.stopLoc) }
 
         return sortedStopsWithGlobbedInfo
             .take(length)

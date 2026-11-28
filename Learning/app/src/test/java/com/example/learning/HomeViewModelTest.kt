@@ -390,6 +390,19 @@ class HomeViewModelTest {
         assertTrue(fakeSettingsSource.followLocation.first())
     }
 
+    // At Sydney a degree of longitude is ~92 km against latitude's ~111 km, so the stop 0.011° east
+    // (~1.02 km) is nearer than the one 0.010° north (~1.11 km), though further in raw degrees.
+    @Test
+    fun `following focuses the stop that is closest on the ground`() = runTest(rule.dispatcher) {
+        fun stopAt(id: String, at: LatLon) = GlobbedStopRecord(id, id, listOf(StopRecord(id, id, at, false)))
+        val north = stopAt("North", LatLon(stopLoc.latitude + 0.010, stopLoc.longitude))
+        val east = stopAt("East", LatLon(stopLoc.latitude, stopLoc.longitude + 0.011))
+
+        val (vm, _) = buildVm(stops = listOf(north, east), location = stopLoc)
+
+        assertEquals("East", vm.focusedBusStop.value?.globbedStopId)
+    }
+
     @Test
     fun `while following, moving location re-focuses the closest stop`() = runTest(rule.dispatcher) {
         val (vm, _, _, fakeLocationSource, _) = buildVm(stops = listOf(stop, stop2))

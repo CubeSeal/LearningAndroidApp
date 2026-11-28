@@ -1,15 +1,14 @@
 package com.example.learning
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.learning.db.GtfsDatabase
+import com.example.learning.repos.LatLon
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -21,18 +20,10 @@ import kotlin.time.Duration.Companion.seconds
 class GtfsDatabaseSwapTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    // What a sync downloads: a whole database, here holding a single stop named [stopName].
-    private fun downloadedDatabaseWithStop(stopName: String): File {
-        val file = File(context.cacheDir, "downloaded-$stopName.db").apply { delete() }
-        val db = Room.databaseBuilder(context, GtfsDatabase::class.java, file.absolutePath).build()
-        db.openHelper.writableDatabase.execSQL(
-            "INSERT INTO stops (stop_id, stop_name, stop_lat, stop_lon) VALUES ('S1', '$stopName', -33.86, 151.20)"
-        )
-        db.close()
-        return file
-    }
+    private fun downloadedDatabaseWithStop(stopId: String) = context.downloadedDatabaseWithStops(stopId to LatLon(-33.87, 151.20))
 
-    private suspend fun GtfsDatabase.stopName() = gtfsDao().getStopsWithGlobbedStops("S1").single().stopName
+    // Every stop matches the empty name, so this is the database's one stop.
+    private suspend fun GtfsDatabase.onlyStopName() = gtfsDao().getStopsByNameWithGlobbedStops("").single().stopName
 
     // Every SQLite database the app keeps, wherever it keeps it.
     private fun databasesOnDisk() = (context.filesDir.walk() + context.getDatabasePath("x").parentFile!!.walk())
@@ -44,7 +35,7 @@ class GtfsDatabaseSwapTest {
         GtfsDatabase.replaceWith(context, downloadedDatabaseWithStop("Old"), closeOldAfter = 0.seconds).join()
         GtfsDatabase.replaceWith(context, downloadedDatabaseWithStop("New"), closeOldAfter = 0.seconds).join()
 
-        assertEquals("New", GtfsDatabase.getInstance(context).stopName())
+        assertEquals("New", GtfsDatabase.getInstance(context).onlyStopName())
     }
 
     @Test
@@ -54,7 +45,7 @@ class GtfsDatabaseSwapTest {
 
         val closingOld = GtfsDatabase.replaceWith(context, downloadedDatabaseWithStop("New"), closeOldAfter = 2.seconds)
 
-        assertEquals("Old", old.stopName())
+        assertEquals("Old", old.onlyStopName())
         closingOld.join()
     }
 
@@ -62,7 +53,7 @@ class GtfsDatabaseSwapTest {
     fun aSwapLeavesOneCopyOfTheDatabaseOnDisk() = runTest {
         GtfsDatabase.replaceWith(context, downloadedDatabaseWithStop("Old"), closeOldAfter = 0.seconds).join()
         GtfsDatabase.replaceWith(context, downloadedDatabaseWithStop("New"), closeOldAfter = 0.seconds).join()
-        GtfsDatabase.getInstance(context).stopName()
+        GtfsDatabase.getInstance(context).onlyStopName()
 
         assertEquals(databasesOnDisk().joinToString { it.path }, 1, databasesOnDisk().size)
     }
