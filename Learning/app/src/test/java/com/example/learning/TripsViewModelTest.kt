@@ -102,29 +102,22 @@ class TripsViewModelTest {
     }
 
     @Test
-    fun `scrollTarget points at the focused stop's row index`() = runTest(rule.dispatcher) {
+    fun `a trip opens scrolled to the stop you came from, highlighted`() = runTest(rule.dispatcher) {
         val vm = buildVm(focusedStopId = "S2")
-        // S2 is at index 1; the route header is now a static element outside the list, so the row
-        // sits at list index 1 (no +1 offset for an in-list header item any more).
+
+        assertEquals(1, vm.focusedIndex.value)
+        // Nudged 24px down from the top, so the row isn't flush against the header.
         assertEquals(ScrollTarget(1, -24), vm.scrollTarget.value)
     }
 
     @Test
-    fun `scrollTarget is null when focused stop is not in this trip`() = runTest(rule.dispatcher) {
-        val vm = buildVm(focusedStopId = "S99")
-        assertNull(vm.scrollTarget.value)
-    }
+    fun `a trip that doesn't call at the stop you came from opens at the top, with nothing highlighted`() =
+        runTest(rule.dispatcher) {
+            val vm = buildVm(focusedStopId = "S99")
 
-    // The row highlighted is the row scrolled to: both come from one focusedIndex.
-    @Test
-    fun `focusedIndex is the focused stop's position in the trip`() = runTest(rule.dispatcher) {
-        assertEquals(1, buildVm(focusedStopId = "S2").focusedIndex.value)
-    }
-
-    @Test
-    fun `focusedIndex is null when the focused stop is not in this trip`() = runTest(rule.dispatcher) {
-        assertNull(buildVm(focusedStopId = "S99").focusedIndex.value)
-    }
+            assertNull(vm.focusedIndex.value)
+            assertNull(vm.scrollTarget.value)
+        }
 
     @Test
     fun `onBackClicked emits PopBack`() = runTest(rule.dispatcher) {

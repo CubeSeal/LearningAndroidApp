@@ -90,7 +90,7 @@ class SavedStopsViewModelTest {
     }
 
     @Test
-    fun `toggleExpanded adds then removes the stop id`() = runTest(rule.dispatcher) {
+    fun `tapping a saved stop shows its combos, and tapping it again hides them`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(SavedStopEntry("G1")))
         assertEquals(emptySet<String>(), vm.expandedSavedStops.value)
         vm.toggleExpanded("G1")

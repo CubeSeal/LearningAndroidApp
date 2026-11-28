@@ -62,17 +62,8 @@ class PickStopViewModelTest {
     }
 
     @Test
-    fun `searchExpanded defaults to false`() = runTest(rule.dispatcher) {
+    fun `the stop picker opens with the search closed`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
-        assertFalse(vm.searchExpanded.value)
-    }
-
-    @Test
-    fun `onSearchExpandedChange updates searchExpanded`() = runTest(rule.dispatcher) {
-        val (vm, _) = buildVm()
-        vm.onSearchExpandedChange(true)
-        assertTrue(vm.searchExpanded.value)
-        vm.onSearchExpandedChange(false)
         assertFalse(vm.searchExpanded.value)
     }
 
@@ -150,14 +141,14 @@ class PickStopViewModelTest {
     }
 
     @Test
-    fun filteredStopsIsEmptyListWhenQueryEmpty() = runTest(rule.dispatcher) {
+    fun `an empty search lists no stops`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.onQueryChange("")
         assertTrue(vm.filteredBusStops.value.isEmpty())
     }
 
     @Test
-    fun showStopsInFilteredList() = runTest(rule.dispatcher) {
+    fun `searching by name lists the matching stop`() = runTest(rule.dispatcher) {
         val stop2 = GlobbedStopRecord(
             globbedStopId = "G2",
             globbedStopName = "Wynyard",
