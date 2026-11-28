@@ -198,108 +198,12 @@ data class StopTimeWithDetails(
 @Dao
 interface GtfsDao {
 
-    // ── Stops ──────────────────────────────────────────────
-
-    @Query("SELECT * FROM stops WHERE stop_id = :stopId")
-    suspend fun getStop(stopId: String): StopEntity?
-
-    @Query("SELECT * FROM stops WHERE stop_name LIKE '%' || :query || '%' LIMIT :limit")
-    suspend fun searchStops(query: String, limit: Int = 30): List<StopEntity>
-
-    @Query(
-        """
-        SELECT * FROM stops
-        WHERE stop_lat BETWEEN :minLat AND :maxLat
-          AND stop_lon BETWEEN :minLon AND :maxLon
-          AND (location_type IS NULL OR location_type = 0)
-    """
-    )
-    suspend fun getStopsInBounds(
-        minLat: Double, maxLat: Double, minLon: Double, maxLon: Double,
-    ): List<StopEntity>
-
-    @Query("SELECT * FROM stops WHERE parent_station = :parentId")
-    suspend fun getChildStops(parentId: String): List<StopEntity>
-
-    @Query("SELECT * FROM stops")
-    suspend fun getAllStops(): List<StopEntity>
-
-    @Query(
-        """
-    SELECT *
-    FROM stops
-    ORDER BY ((stop_lat - :userLat) * (stop_lat - :userLat) + (stop_lon - :userLon) * (stop_lon - :userLon)) ASC LIMIT :limit
-"""
-    )
-    suspend fun getNearestStops(userLat: Double, userLon: Double, limit: Int): List<StopEntity>
-
-    @Query(
-        """
-    SELECT *
-    FROM stops
-    WHERE stop_name LIKE '%' || :stopName || '%' COLLATE NOCASE
-    """
-    )
-    suspend fun getStopsByName(stopName: String): List<StopEntity>
-
-    // ── Departures ─────────────────────────────────────────
-
-    @Query(
-        """
-        SELECT st.* FROM stop_times st
-        INNER JOIN trips t ON st.trip_id = t.trip_id
-        WHERE st.stop_id = :stopId
-          AND st.departure_time >= :afterTime
-          AND st.departure_time < :beforeTime
-        ORDER BY st.departure_time ASC
-        LIMIT :limit
-    """
-    )
-    suspend fun getDepartures(
-        stopId: String, afterTime: String,
-        beforeTime: String = "28:00:00", limit: Int = 50,
-    ): List<StopTimeEntity>
-
-    // ── Routes ─────────────────────────────────────────────
-
-    @Query("SELECT * FROM routes WHERE route_id = :routeId")
-    suspend fun getRoute(routeId: String): RouteEntity?
-
-    @Query(
-        """
-        SELECT DISTINCT r.* FROM routes r
-        INNER JOIN trips t ON r.route_id = t.route_id
-        INNER JOIN stop_times st ON t.trip_id = st.trip_id
-        WHERE st.stop_id = :stopId
-    """
-    )
-    suspend fun getRoutesForStop(stopId: String): List<RouteEntity>
-
-    // ── Trips ──────────────────────────────────────────────
-
-    @Query("SELECT * FROM trips WHERE trip_id = :tripId")
-    suspend fun getTrip(tripId: String): TripEntity?
-
-    @Query("SELECT * FROM stop_times WHERE trip_id = :tripId ORDER BY stop_sequence ASC")
-    suspend fun getStopTimesForTrip(tripId: String): List<StopTimeEntity>
-
-    @Query("SELECT * FROM stop_times WHERE stop_id = :stopId ORDER BY stop_sequence ASC")
-    suspend fun getStopTimesForStop(stopId: String): List<StopTimeEntity>
-
     // ── Service dates ──────────────────────────────────────
 
     @Query("SELECT * FROM service_dates")
     suspend fun getAllServiceDates(): List<ServiceDateEntity>
 
-    // ── Metadata ───────────────────────────────────────────
-
-    @Query("SELECT COUNT(*) FROM stops")
-    suspend fun countStops(): Int
-
-    @Query("SELECT COUNT(*) FROM stop_times")
-    suspend fun countStopTimes(): Int
-
-    // ── Convoluted joins ───────────────────────────────────────────
+    // ── Stop times and stops, joined to their trips, routes and globbed stops ──
     @Query(
         """
     SELECT 
@@ -389,53 +293,6 @@ interface GtfsDao {
         WHERE globbedStopId = :globbedStopId
        """)
     suspend fun getStopsWithGlobbedStops(globbedStopId: String): List<StopWithGlobbedInfo>
-
-    @Query(
-        """
-        SELECT
-            A.stop_id as stopId,
-            A.stop_code as stopCode,
-            A.stop_name as stopName,
-            A.stop_desc as stopDesc,
-            A.stop_lat as stopLat,
-            A.stop_lon as stopLon,
-            A.zone_id as zoneId,
-            A.stop_url as stopUrl,
-            A.location_type as locationType,
-            A.parent_station as parentStation,
-            A.stop_timezone as stopTimezone,
-            A.wheelchair_boarding as wheelchairBoarding,
-            A.platform_code as platformCode,
-            COALESCE(B.globbed_stop_id, A.stop_id) as globbedStopId,
-            COALESCE(B.globbed_stop_name, A.stop_name) as globbedStopName
-        FROM stops A
-        LEFT JOIN globbed_stops B ON A.stop_id = B.stop_id
-        WHERE globbed_stop_name LIKE '%' || :query || '%' LIMIT :limit
-        """)
-    suspend fun searchStopsWithGlobbedStops(query: String, limit: Int = 30): List<StopWithGlobbedInfo>
-
-    @Query(
-        """
-            SELECT
-            A.stop_id as stopId,
-            A.stop_code as stopCode,
-            A.stop_name as stopName,
-            A.stop_desc as stopDesc,
-            A.stop_lat as stopLat,
-            A.stop_lon as stopLon,
-            A.zone_id as zoneId,
-            A.stop_url as stopUrl,
-            A.location_type as locationType,
-            A.parent_station as parentStation,
-            A.stop_timezone as stopTimezone,
-            A.wheelchair_boarding as wheelchairBoarding,
-            A.platform_code as platformCode,
-            COALESCE(B.globbed_stop_id, A.stop_id) as globbedStopId,
-            COALESCE(B.globbed_stop_name, A.stop_name) as globbedStopName
-            FROM stops A
-            LEFT JOIN globbed_stops B ON A.stop_id = B.stop_id
-        """)
-    suspend fun getAllStopsWithGlobbedStops(): List<StopWithGlobbedInfo>
 
     @Query(
         """

@@ -53,7 +53,7 @@ data class RealtimeTripInfo(
 /**
  * Prefixes this record's `tripId` and every stop id with [idPrefix], so realtime ids from a namespaced
  * feed (e.g. Sydney Trains, "T:") line up with the prefixed static ids they're joined against by
- * `(tripId, stopId)` in [com.example.learning.BusInfo]. Buses use an empty prefix and pass through
+ * `(tripId, stopId)` in [com.example.learning.TransitInfo]. Buses use an empty prefix and pass through
  * unchanged. The entity `id` is left alone — it isn't part of the join key.
  */
 fun RealtimeTripInfo.withIdPrefix(idPrefix: String): RealtimeTripInfo =
@@ -64,7 +64,7 @@ fun RealtimeTripInfo.withIdPrefix(idPrefix: String): RealtimeTripInfo =
     )
 
 /**
- * Live GTFS-Realtime feed, as consumed by [com.example.learning.BusInfo].
+ * Live GTFS-Realtime feed, as consumed by [com.example.learning.TransitInfo].
  * Plain interface so tests can substitute a state-based fake (see `src/test`).
  */
 interface RealtimeGtfsSource {

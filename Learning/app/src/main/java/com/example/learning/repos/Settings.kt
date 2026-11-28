@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /**
- * Persisted user settings, as consumed by [com.example.learning.BusInfo].
+ * Persisted user settings, as consumed by [com.example.learning.TransitInfo].
  * Plain interface so tests can drive a state-based fake (see `src/test`).
  *
  * Saved stops are [SavedStopEntry]s: a stop id plus the filter **combos** saved against it. An entry
@@ -61,19 +61,12 @@ private fun List<SavedStopEntry>.withoutCombo(stopId: String, combo: List<Transi
 
 class SettingsRepository(private val context: Context) : SettingsSource {
     private object Keys {
-        val DARK_THEME = booleanPreferencesKey("dark_theme")
         val HOME_STOP_ID = stringPreferencesKey("home_stop_id")
         // Legacy: a bare set of saved stop ids, superseded by SAVED_STOP_ENTRIES (JSON). Still read
         // once for migration so existing users keep their saved stops.
         val SAVED_STOPS = stringSetPreferencesKey("saved_stops")
         val SAVED_STOP_ENTRIES = stringPreferencesKey("saved_stop_entries")
         val FOLLOW_LOCATION = booleanPreferencesKey("follow_location")
-    }
-
-    val darkTheme: Flow<Boolean> = context.settingsDataStore.data
-        .map { it[Keys.DARK_THEME] ?: false }
-    suspend fun setDarkTheme(enabled: Boolean) {
-        context.settingsDataStore.edit { it[Keys.DARK_THEME] = enabled }
     }
 
     override val homeStopId: Flow<String?> = context.settingsDataStore.data

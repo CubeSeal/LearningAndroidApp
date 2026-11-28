@@ -324,7 +324,7 @@ internal suspend fun syncKeepingCurrentOnFailure(sync: suspend () -> Unit) {
 }
 
 /**
- * Read side of the static GTFS schedule, as consumed by [com.example.learning.BusInfo].
+ * Read side of the static GTFS schedule, as consumed by [com.example.learning.TransitInfo].
  * Kept as a plain interface so tests can swap in a state-based fake (see `src/test`).
  */
 interface StaticGtfsSource {

@@ -38,7 +38,7 @@ enum class LocationMode {
 }
 
 /**
- * Device location, as consumed by [com.example.learning.BusInfo]. Exposed as the framework-free
+ * Device location, as consumed by [com.example.learning.TransitInfo]. Exposed as the framework-free
  * domain type [LatLon] (not android.location.Location) so the domain stays unit-testable without
  * Robolectric. Plain interface so tests can drive a state-based fake (see `src/test`).
  */
