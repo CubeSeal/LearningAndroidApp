@@ -14,6 +14,14 @@ The repo has two independent Gradle projects:
 
 This repo is managed with [Jujutsu (`jj`)](https://jj-vcs.github.io/) on top of a git backend. Use `jj` commands (`jj st`, `jj diff`, `jj log`, `jj new`, `jj describe`), not `git` commands, for normal work. There is no "staging" — the working copy is itself a commit (`@`). Do not run `git commit`/`git add`.
 
+- **Finish a change with `jj commit -m "…"`**, which describes it and starts the next in one step —
+  not `jj describe` then `jj new`, where a second `jj new` leaves an empty, undescribed commit.
+- **Push with `jj push [bookmark…]`** (the dev shell sets the alias; `tools/dev/jj-push.nu`). It
+  refuses undescribed or empty commits, a working copy with changes, a bookmark the tests wouldn't
+  cover, and a JVM test run that failed or ran nothing; then it runs `jj git push`. With no
+  bookmarks it pushes those at `@-`. Raw `jj git push` asks for permission (`.claude/settings.json`).
+  It runs the JVM tests only: a change to Room or Android code also needs the device tests first.
+
 ## How to work here: improve the system, not just the code
 
 This file is part of the development *system*. When working here surfaces a better way of working,
@@ -30,6 +38,13 @@ it goes into this file (as its own jj change) so the next session starts from it
   reach it, not something to wait out.
 - **For a problem worth it, spin off the `deming` agent** (`.claude/agents/deming.md`) with the
   facts — what happened, measurements, what was tried — and act on its root-cause analysis.
+- **Prefer a fix that can't be forgotten.** In order: a tool or check that makes the mistake
+  impossible or fails loudly (`jj push`, `jj commit`, a test), then a step tied to a named moment
+  (before the next `@Test`, before `jj commit`), and a prose rule here only as the last resort. A
+  slip that recurs after a prose rule means it needed one of the first two.
+- **Before `jj commit`, re-read the change's diff for claims.** Every number and every "always",
+  "never", "fails", "slow", "bug" or "few" in an added comment, test name or the description has a
+  command that checked it, or is reworded as unmeasured.
 
 ## Commands
 
@@ -101,6 +116,14 @@ cd Learning
 ./gradlew connectedDebugAndroidTest                                 # Room DB tests (needs device)
 ```
 
+The dev scripts' own tests: `nu tools/dev/push-checks-test.nu`.
+
+The shell is zsh: an unquoted `$VAR` holding several paths is **not** split into words, so pass
+paths inline or use an array. Don't grep raw Gradle output for "Tests:" to decide anything — an
+up-to-date test task runs nothing and prints nothing; use `--rerun`, or `jj push`, which counts the
+result files. Measured (2026-11-28): JVM suite ~5 s warm (~30 s after a toolchain change), the
+device tests 33–51 s (~63 s after one), a cold first build ~5 min. A loop much slower than these is friction to fix.
+
 No device? The dev shell's SDK includes the emulator and an API 35 image, so a throwaway headless
 one works (needs `/dev/kvm`): `avdmanager create avd -n test -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6`,
 then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect`, wait for
@@ -119,6 +142,9 @@ general method; this is how it applies here.)
   The behaviour is the user's to specify: if the intent is unclear, ask rather than invent it. Then
   turn **one** item into a test and take it all the way round the loop before writing the next —
   writing several tests up front and making them pass in turn is the batching Beck warns against.
+  Make it visible: before writing a test, say which item it is ("test 2 of 4: …"), and quote its
+  red failure line before the next `@Test` is written. A guard test is its own loop too, checked
+  red by breaking the code it guards.
 - **Red, for the right reason.** Run the new test and read the failure: it should fail on the
   behaviour it specifies, not on setup. Prefer a behavioural red to a compile error — add the new
   parameter or type with no behaviour first, then watch the assertion fail. A test added to pin
