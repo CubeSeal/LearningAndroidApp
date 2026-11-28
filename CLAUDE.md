@@ -68,33 +68,40 @@ then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indi
 
 ## Secrets
 
-`TRANSPORT_NSW_API_KEY` and the SDK path live in `Learning/local.properties` (gitignored — never commit it). The key is exposed to app code as `BuildConfig.TRANSPORT_NSW_API_KEY` via the secrets-gradle-plugin; the realtime repo (`repos/GTFSRealtime.kt`) uses it to authenticate against the TfNSW realtime feed. The converter reads `TFNSW_API_KEY` from the environment instead.
+`TRANSPORT_NSW_API_KEY` and the SDK path live in `Learning/local.properties` (gitignored — never commit it). The key is exposed to app code as `BuildConfig.TRANSPORT_NSW_API_KEY` via the secrets-gradle-plugin; the realtime repo (`realtime/GtfsRealtime.kt`) uses it to authenticate against the TfNSW realtime feed. The converter reads `TFNSW_API_KEY` from the environment instead.
 
 ## Architecture
 
 ### Module layout: where the app stands
 
-**Horizontal, as of 2026-11-28** — against the vertical rule in `../CLAUDE.md`. Packages are
-`repos/`, `db/`, `ui/` and a root holding every ViewModel, with the usual symptoms:
-`repos/GTFSStatic.kt` mixes coordinates, transit modes, timetable stitching, stop ranking,
-database validation, startup bootstrap, the GitHub release location and the repository;
-`TransitInfo.kt` holds filters, saved stops and the realtime merge besides the pipeline; and
-`repos/Settings.kt` imports `SavedStopEntry`/`TransitFilterOptions` from the root while the root
-imports `repos` — a package cycle. `tools/gtfs-converter/` is already the model: a whole program
-whose only contract with the app is the database it produces.
+**Domain slices done; screens not yet (2026-11-28).** Under `com.example.learning`, one way only
+(each depends only on those listed before it):
 
-The modules it is heading toward (a proposal, to revise as moves show better seams):
-`departures` (undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time),
-`stops` (globbed stops, `closestTo`, search, the pick-stop screen), `realtime` (the feed, decoding,
-the merge), `filters` (`TransitFilterOptions`, the filter screen), `savedstops`, `trips`,
-`gtfsdb` (Room schema, database files, validation, release download — the app's half of the
-converter contract), `platform` (the device seams) and `designsystem`; `TransitInfo` shrinks to
-the orchestration that joins them. New code never goes into `repos/`, `db/` or `ui/`.
+- `platform` — the device seams (clock + `AGENCY_TIME_ZONE`, location + `LatLon`, foreground, files)
+- `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time
+- `stops` — globbed stops, `closestTo`
+- `filters` — `TransitFilterOptions`, `applicableFilters`
+- `realtime` — the feed, its decoding, the merge onto departures
+- `savedstops` — `SavedStopEntry` (the stored form) and `SavedStop`
+- `settings` — `SettingsSource`, the saved-stops JSON format
+- `gtfsdb` — Room, database files, validation and bootstrap, the release download, the static
+  repository and its fake: the app's half of the converter contract
+
+Still horizontal: `TransitInfo`, every ViewModel and `AppViewModelProvider` in the root, every
+screen in `ui/`. A screen can't join its slice yet: its ViewModel needs `TransitInfo`, which needs
+every slice, so `filters` → `TransitInfo` → `filters` would be a cycle. The fix is to break
+`TransitInfo` into per-slice state (filter selection into `filters`, saved stops into `savedstops`,
+the focused stop into `stops`) so each ViewModel and screen can live with its slice.
+`tools/gtfs-converter/` is the model: a whole program whose only contract with the app is the
+database it produces. New code goes into its slice — never into the root or `ui/`.
+
+**Saved filter combos are stored by serial name**, so every `TransitFilterOptions` variant pins
+its original `@SerialName`; `SavedStopsFormatTest` fails if a move or rename would lose them.
 
 ### Data flow (single direction)
 
 ```
-Repositories (repos/, db/)  →  TransitInfo  →  ViewModels  →  Compose screens (ui/)
+Slices (platform, gtfsdb, realtime, settings, …)  →  TransitInfo  →  ViewModels  →  Compose screens (ui/)
 ```
 
 - **`ApplicationRepos`** (`Application.kt`) is the manually-wired DI container, held by `LearningApplication`. There is no DI framework — dependencies are constructed by hand and passed down. `MainActivity` asks for location permission if it isn't already granted, then calls `repos.startup.start(locationGranted)` — on every creation, since `AppStartup` (application-scoped, idempotent) bootstraps only once. Without location the app still runs; the user searches for a stop. The UI shows `LoadingScreen` until `startup.loaded` flips true.
@@ -107,8 +114,8 @@ Type-safe Compose Navigation with `@Serializable` route classes defined at the t
 
 ### Static GTFS database (Room)
 
-- `db/gtfsStaticDB.kt` defines all Room entities (matching GTFS files: agency, routes, calendar, calendar_dates, trips, stops, stop_times) plus `globbed_stops`, the DAO with hand-written join queries, and `GtfsDatabase`. Generated Room code lives under `app/build/generated/ksp/` (KSP).
-- The DB is **not** built on-device. It ships prebuilt: each downloaded DB is its own numbered file in `files/gtfs/`, which Room opens in place. `GtfsDatabase.replaceWith` moves a fresh download in beside the current one, opens it, switches the instance, and closes and deletes the old one after a grace period (so in-flight reads finish); `getInstance` at startup opens the newest file and clears any others. The decisions — which file to open, which to remove, what to do with a pre-numbering download, what to name the next one — are plain functions in `db/DatabaseFiles.kt`, tested on the JVM in `DatabaseFilesTest`; `GtfsDatabase` only carries them out. That Room opens, swaps and reads the files is tested on a device in `GtfsDatabaseSwapTest`. Schema version bumps use `fallbackToDestructiveMigration` (the DB is disposable, regenerated by the converter).
+- `gtfsdb/gtfsStaticDB.kt` defines all Room entities (matching GTFS files: agency, routes, calendar, calendar_dates, trips, stops, stop_times) plus `globbed_stops`, the DAO with hand-written join queries, and `GtfsDatabase`. Generated Room code lives under `app/build/generated/ksp/` (KSP).
+- The DB is **not** built on-device. It ships prebuilt: each downloaded DB is its own numbered file in `files/gtfs/`, which Room opens in place. `GtfsDatabase.replaceWith` moves a fresh download in beside the current one, opens it, switches the instance, and closes and deletes the old one after a grace period (so in-flight reads finish); `getInstance` at startup opens the newest file and clears any others. The decisions — which file to open, which to remove, what to do with a pre-numbering download, what to name the next one — are plain functions in `gtfsdb/DatabaseFiles.kt`, tested on the JVM in `DatabaseFilesTest`; `GtfsDatabase` only carries them out. That Room opens, swaps and reads the files is tested on a device in `GtfsDatabaseSwapTest`. Schema version bumps use `fallbackToDestructiveMigration` (the DB is disposable, regenerated by the converter).
 - **"Globbing"** groups physically-separate platform stops under one logical stop (e.g. all platforms of a train station). The converter derives `globbed_stops` from `parent_station`, then by parsing the place before the first comma — `"<Station Name>, Platform N"`, or `"<Place>, <Street>, Stand X"` when 2+ stops share the place — then identical full names (`createGlobbedStops`). Queries `COALESCE` the globbed id/name with the raw stop when a stop isn't globbed. `GlobbedStopRecord` is the app-level grouped representation.
 - **Time handling**: GTFS times can exceed 24:00 (after-midnight services). All times are wall-clock `LocalDateTime`s in `AGENCY_TIME_ZONE` (Australia/Sydney, the feed's `agency_timezone`), never the phone's zone: the clock seam, realtime decoding and `ScheduledStopTime.on` all use it, and `on` counts offsets from GTFS's noon-minus-12h origin so the nights the clocks change come out right. A stop's timetable is held undated — `ScheduledStopTime`, one row per trip, timed by `parseGtfsOffset` as a `Duration` into its service day — and placed onto dates only on demand. `departuresFrom(from, calendar)` lazily stitches it into a time-ordered `Sequence<StopTimesRecord>` a calendar day at a time (each day = its own services' early rows + the previous days' past-24:00 rows, sorted), so `HomeViewModel` takes one page (`PAGE_SIZE`) and grows it as the list scrolls (`onScrolledTo`). Service dates come from the pre-materialised `service_dates` table (written by the converter, read via `GtfsDao.getAllServiceDates()` into a `ServiceCalendar`).
 
@@ -126,8 +133,8 @@ The general rules (TDD loop, what a test specifies, seams and fakes, humble obje
 ### Seams, fakes and device tests
 
 - **The seams** are plain `interface`s (not `sealed`, so fakes can implement them): `StaticGtfsSource`, `RealtimeGtfsSource`, `LocationSource`, `SettingsSource`, `FileSource`, `ClockSource` (the minute tick; `FakeClockSource.advanceMinutes`), and `AppForegroundSource` (from `ProcessLifecycleOwner`; `FakeAppForegroundSource.moveToBackground()`/`moveToForeground()` — location and realtime only run in the foreground). Everything else is tested at its own API (`departuresFrom`, `bootstrapGtfs`, `toRealtimeTripInfo`). JVM tests use `FakeFileRepository`, never the disk.
-- **Fakes live in `src/main`**, colocated in `repos/*.kt` with their real counterparts (they ship in the release APK; `src/debug` is the escape hatch if that ever matters). `FakeAppContainer` stays in `Application.kt`.
-- **Fakes compute from a world.** `FakeStaticGtfsSource(globbedStops, scheduledStopTimes, calendar)` derives every answer: `getGlobbedStopById` filters by id, `getGlobbedStopsByName` substring-matches, `getNClosestStops` ranks through `closestTo`, `getScheduledStopTimesByStop`/`getStopTimesByTripId` filter the stop-times. **Do NOT** bring back the old query-keyed maps (`stopsById`, `stopsByName`, `closest`, `stopTimesByStop`, `stopTimesByTrip`). To keep fake and real on one code path, `collateToGlobbedStopRecord`, `toScheduledStopTime`, `ScheduledStopTime.on(date)` and `closestTo` are top-level functions in `GTFSStatic.kt`.
+- **Fakes live in `src/main`**, in the same file as their real counterparts (they ship in the release APK; `src/debug` is the escape hatch if that ever matters). `FakeAppContainer` stays in `Application.kt`.
+- **Fakes compute from a world.** `FakeStaticGtfsSource(globbedStops, scheduledStopTimes, calendar)` derives every answer: `getGlobbedStopById` filters by id, `getGlobbedStopsByName` substring-matches, `getNClosestStops` ranks through `closestTo`, `getScheduledStopTimesByStop`/`getStopTimesByTripId` filter the stop-times. **Do NOT** bring back the old query-keyed maps (`stopsById`, `stopsByName`, `closest`, `stopTimesByStop`, `stopTimesByTrip`). To keep fake and real on one code path, `collateToGlobbedStopRecord`, `toScheduledStopTime`, `ScheduledStopTime.on(date)` and `closestTo` are top-level functions (in `gtfsdb`, `departures` and `stops`).
 - **Determinism:** pin a fixed date and start `FakeClockSource` at it, so tests pass the same on the two days a year Sydney's clocks change. The one call-count assertion that is a behaviour: walking around doesn't re-download the realtime feeds (`FakeRealtimeSource.fetches`).
 - **Device tests** (`src/androidTest/`, `@RunWith(AndroidJUnit4::class)`, Room built with `Room.inMemoryDatabaseBuilder` or on a file, given `ApplicationProvider`'s context) are only for what real SQLite through Room can show: the schema, real queries, opening and swapping database files. Keep them thin, with the decisions in JVM-tested Kotlin.
 - **Harness traps:** `advanceUntilIdle()` doesn't run `backgroundScope` work (use `runCurrent()`), and `runTest`'s virtual time makes a `delay` grace period pass instantly.

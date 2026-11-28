@@ -1,7 +1,7 @@
 package com.example.learning
 
-import com.example.learning.repos.FakeLocationSource
-import com.example.learning.repos.GtfsValidation
+import com.example.learning.gtfsdb.GtfsValidation
+import com.example.learning.platform.FakeLocationSource
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

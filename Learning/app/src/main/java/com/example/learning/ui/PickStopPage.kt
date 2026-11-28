@@ -37,7 +37,7 @@ import com.example.learning.AppViewModelProvider
 import com.example.learning.BackHeader
 import com.example.learning.PickStopNavEvent
 import com.example.learning.PickStopViewModel
-import com.example.learning.repos.GlobbedStopRecord
+import com.example.learning.stops.GlobbedStopRecord
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,8 +1,8 @@
 package com.example.learning
 
 import android.util.Log
-import com.example.learning.repos.GtfsValidation
-import com.example.learning.repos.LocationSource
+import com.example.learning.gtfsdb.GtfsValidation
+import com.example.learning.platform.LocationSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -1,11 +1,11 @@
 package com.example.learning
 
-import com.example.learning.repos.FakeAppForegroundSource
-import com.example.learning.repos.FakeClockSource
-import com.example.learning.repos.FakeLocationSource
-import com.example.learning.repos.FakeRealtimeSource
-import com.example.learning.repos.FakeSettingsSource
-import com.example.learning.repos.FakeStaticGtfsSource
+import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.platform.FakeAppForegroundSource
+import com.example.learning.platform.FakeClockSource
+import com.example.learning.platform.FakeLocationSource
+import com.example.learning.realtime.FakeRealtimeSource
+import com.example.learning.settings.FakeSettingsSource
 import kotlinx.coroutines.test.TestScope
 import java.time.LocalDateTime
 

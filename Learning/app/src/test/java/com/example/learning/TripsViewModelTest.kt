@@ -1,15 +1,15 @@
 package com.example.learning
 
 import app.cash.turbine.test
-import com.example.learning.repos.FakeClockSource
-import com.example.learning.repos.FakeLocationSource
-import com.example.learning.repos.FakeRealtimeSource
-import com.example.learning.repos.FakeSettingsSource
-import com.example.learning.repos.FakeStaticGtfsSource
-import com.example.learning.repos.LatLon
-import com.example.learning.repos.ScheduledStopTime
-import com.example.learning.repos.StopTimesRecord
-import com.example.learning.repos.TransitMode
+import com.example.learning.departures.ScheduledStopTime
+import com.example.learning.departures.StopTimesRecord
+import com.example.learning.departures.TransitMode
+import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.platform.FakeClockSource
+import com.example.learning.platform.FakeLocationSource
+import com.example.learning.platform.LatLon
+import com.example.learning.realtime.FakeRealtimeSource
+import com.example.learning.settings.FakeSettingsSource
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

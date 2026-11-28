@@ -1,26 +1,26 @@
 package com.example.learning
 
 import android.util.Log
-import androidx.compose.runtime.Immutable
-import com.example.learning.repos.AGENCY_TIME_ZONE
-import com.example.learning.repos.AppForegroundSource
-import com.example.learning.repos.ClockSource
-import com.example.learning.repos.GTFS_GH_OWNER
-import com.example.learning.repos.GTFS_GH_REPO
-import com.example.learning.repos.GlobbedStopRecord
-import com.example.learning.repos.LocationMode
-import com.example.learning.repos.LocationSource
-import com.example.learning.repos.RealtimeGtfsSource
-import com.example.learning.repos.RealtimeStopUpdate
-import com.example.learning.repos.RealtimeTripInfo
-import com.example.learning.repos.RealtimeTripStatus
-import com.example.learning.repos.ScheduledStopTime
-import com.example.learning.repos.ServiceCalendar
-import com.example.learning.repos.SettingsSource
-import com.example.learning.repos.StaticGtfsSource
-import com.example.learning.repos.StopTimesRecord
-import com.example.learning.repos.TransitMode
-import com.example.learning.repos.syncKeepingCurrentOnFailure
+import androidx.compose.foundation.layout.size
+import com.example.learning.departures.ScheduledStopTime
+import com.example.learning.departures.StopSchedule
+import com.example.learning.departures.StopTimesRecord
+import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.filters.applicableFilters
+import com.example.learning.gtfsdb.GTFS_GH_OWNER
+import com.example.learning.gtfsdb.GTFS_GH_REPO
+import com.example.learning.gtfsdb.StaticGtfsSource
+import com.example.learning.gtfsdb.syncKeepingCurrentOnFailure
+import com.example.learning.platform.AGENCY_TIME_ZONE
+import com.example.learning.platform.AppForegroundSource
+import com.example.learning.platform.ClockSource
+import com.example.learning.platform.LocationMode
+import com.example.learning.platform.LocationSource
+import com.example.learning.realtime.RealtimeGtfsSource
+import com.example.learning.realtime.RealtimeTripInfo
+import com.example.learning.savedstops.SavedStop
+import com.example.learning.settings.SettingsSource
+import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -43,178 +43,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
-
-// What one departure got from realtime: its trip's update at this stop, resolved against this run.
-@Immutable
-data class RealtimeStopTimesRecord(
-    val tripId: String,
-    val stopId: String,
-    val updatedAt: LocalDateTime,
-    val stopTimeDelay: Duration?,
-    val vehicleLicencePlate: String,
-    val skipped: Boolean = false,
-)
-
-// An absolute predicted time only becomes a delay against a particular run's scheduled departure.
-private fun RealtimeTripInfo.at(stop: RealtimeStopUpdate, run: StopTimesRecord) = RealtimeStopTimesRecord(
-    tripId = tripId,
-    stopId = stop.stopId,
-    updatedAt = updatedAt,
-    stopTimeDelay = stop.departure?.let { Duration.between(run.departureTime, it) }
-        ?: stop.delaySeconds?.let { Duration.ofSeconds(it.toLong()) },
-    vehicleLicencePlate = vehicleLicencePlate,
-    skipped = stop.skipped,
-)
-
-// Saved combos are stored by serial name, so each variant pins the name it was first saved under:
-// the class can then move or be renamed without losing what users have saved (SavedStopsFormatTest).
-@Serializable
-sealed interface TransitFilterOptions: Comparable<TransitFilterOptions> {
-    // Mandatory rank params
-    val typeRank: Int
-    val modeRank: Int
-    val filterLabel: String
-
-    override fun compareTo(other: TransitFilterOptions): Int =
-        compareValuesBy(this, other,
-            { it.typeRank },
-            { it.modeRank },
-            // Labels are compared numerically first so bus routes read as numbers ("9" before "370" before
-            // "412"), with non-numeric labels ("L90") falling after them.
-            { it.filterLabel.toIntOrNull() ?: Int.MAX_VALUE },
-            { it.filterLabel })
-
-    @Serializable
-    @SerialName("com.example.learning.TransitFilterOptions.TransportMode")
-    data class TransportMode(val mode: TransitMode): TransitFilterOptions {
-        override val typeRank = 0
-        override val modeRank = mode.rank
-        override val filterLabel = this.mode.label
-    }
-
-    @Serializable
-    @SerialName("com.example.learning.TransitFilterOptions.StopStand")
-    data class StopStand(val stopStand: String, val mode: TransitMode): TransitFilterOptions {
-        override val typeRank = 1
-        override val modeRank = mode.rank
-        override val filterLabel = shortStandName(this.stopStand)
-        init { require(stopStand.isNotBlank()) }
-    }
-
-    @Serializable
-    @SerialName("com.example.learning.TransitFilterOptions.RouteShortName")
-    data class RouteShortName(val routeShortName: String, val mode: TransitMode): TransitFilterOptions {
-        override val typeRank = 2
-        override val modeRank = mode.rank
-        override val filterLabel = this.routeShortName
-        init { require(routeShortName.isNotBlank()) }
-    }
-
-    @Serializable
-    @SerialName("com.example.learning.TransitFilterOptions.TripHeadsign")
-    data class TripHeadsign(val tripHeadsign: String): TransitFilterOptions {
-        override val typeRank = 3
-        override val modeRank = 0
-        override val filterLabel = this.tripHeadsign
-        init { require(tripHeadsign.isNotBlank()) }
-    }
-}
-
-/**
- * Short name for a platform/stand, without the place its globbed stop is already named after. GTFS
- * supplies the full form — "<Station> Platform 3" for platforms, "<Place>, <street>, Stand A" for
- * stands — so we strip the leading place (up to the first comma) or "<…> Station" (with a trailing
- * space or ", ") to leave "Platform 3" / "<street>, Stand A". Falls back to the full name if the
- * expected shape isn't found.
- */
-fun shortStandName(fullName: String): String {
-    val rest = if (fullName.count { it == ',' } >= 2) {
-        fullName.substringAfter(',').trimStart()
-    } else {
-        val marker = " Station"
-        val stationEnd = fullName.indexOf(marker)
-        if (stationEnd < 0) return fullName
-        fullName.substring(stationEnd + marker.length).removePrefix(",").trimStart()
-    }
-    return rest.ifBlank { fullName }
-}
-
-/**
- * A saved stop as persisted: the stop id plus the filter **combos** saved against it. Each combo is
- * a set of filters (stored as a `List` for stable serialization). An entry with no combos is a
- * "naked" saved stop. See [SettingsSource]. [SavedStop] is the hydrated, UI-facing projection.
- */
-@Serializable
-data class SavedStopEntry(val stopId: String, val combos: List<List<TransitFilterOptions>> = emptyList())
-
-/** Hydrated saved stop for the UI: the resolved [GlobbedStopRecord] plus its saved filter combos. */
-@Immutable
-data class SavedStop(val stop: GlobbedStopRecord, val combos: List<Set<TransitFilterOptions>>)
-
-@Immutable
-data class StopTimesRecordWithRealtime(
-    // I think it's okay to have nesting like this if the underlying data structures are still flat.
-    // Just becomes a convenient grouping and constructor thing.
-    val stopTimesRecord: StopTimesRecord,
-    // Normally I'd make this flat instead of nesting it like this, but making this nullable this is a convenient way
-    // to mark something as not having realtime info.
-    val realtimeStopTimesRecord: RealtimeStopTimesRecord?,
-    val cancelled: Boolean = false,
-)
-
-/** The focused stop's timetable, undated, plus the calendar that places it onto days. */
-@Immutable
-data class StopSchedule(
-    val stopTimes: List<ScheduledStopTime>,
-    val calendar: ServiceCalendar,
-)
-
-// Set of filters that apply to this departure.
-val ScheduledStopTime.applicableFilters: Set<TransitFilterOptions>
-    get() = setOfNotNull(
-        routeShortName?.takeIf { it.isNotBlank() }?.let { TransitFilterOptions.RouteShortName(it, routeType) },
-        tripHeadsign?.takeIf { it.isNotBlank() }?.let { TransitFilterOptions.TripHeadsign(it) },
-        stopName.takeIf { it.isNotBlank() }?.let { TransitFilterOptions.StopStand(it, routeType) },
-        TransitFilterOptions.TransportMode(routeType),
-    )
-
-/**
- * The one place realtime meets the timetable: each stitched departure picks up what the feed says about
- * its trip — a delay or absolute time at this stop, a skipped stop, a cancellation. The feed only
- * describes a trip's current run, but the same trip id recurs on every day its service runs — so it
- * applies to the first (nearest) run only.
- */
-fun Sequence<StopTimesRecord>.mergeRealtime(
-    realtimeTrips: Map<String, RealtimeTripInfo>,
-): Sequence<StopTimesRecordWithRealtime> = sequence {
-    val claimed = mutableSetOf<Pair<String, String>>()
-    for (record in this@mergeRealtime) {
-        val trip = realtimeTrips[record.tripId]
-        val stop = trip?.stopUpdates?.firstOrNull { it.stopId == record.stopId }
-        // Matched by trip, not stop: a cancellation usually comes with no stop updates at all.
-        val cancelled = trip?.status == RealtimeTripStatus.Cancelled
-        val isNextRun = (stop != null || cancelled) && claimed.add(record.tripId to record.stopId)
-        yield(
-            StopTimesRecordWithRealtime(
-                record,
-                stop?.takeIf { isNextRun }?.let { trip.at(it, record) },
-                cancelled = cancelled && isNextRun,
-            )
-        )
-    }
-}
-
-// Departure time adjusted by realtime delay. Null delay means "no realtime info yet" everywhere else,
-// but for ordering/time-filtering we settle it to zero.
-val StopTimesRecordWithRealtime.effectiveDepartureTime: LocalDateTime
-    get() = stopTimesRecord.departureTime +
-        (realtimeStopTimesRecord?.stopTimeDelay ?: Duration.ZERO)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransitInfo(

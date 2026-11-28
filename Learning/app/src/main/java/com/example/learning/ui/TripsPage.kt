@@ -51,8 +51,8 @@ import com.example.learning.ScrollTarget
 import com.example.learning.TripHeader
 import com.example.learning.TripsNavEvent
 import com.example.learning.TripsViewModel
+import com.example.learning.departures.StopTimesRecord
 import com.example.learning.printTime
-import com.example.learning.repos.StopTimesRecord
 import java.time.LocalDate
 
 @Composable

@@ -2,7 +2,8 @@ package com.example.learning
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.learning.repos.GlobbedStopRecord
+import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

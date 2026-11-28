@@ -3,7 +3,7 @@ package com.example.learning
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.learning.repos.StopTimesRecord
+import com.example.learning.departures.StopTimesRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -45,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -81,15 +81,15 @@ import com.example.learning.HomeNavEvent
 import com.example.learning.HomeViewModel
 import com.example.learning.LoadingScreen
 import com.example.learning.PickStop
-import com.example.learning.StopTimesRecordWithRealtime
-import com.example.learning.TransitFilterOptions
 import com.example.learning.Trips
-import com.example.learning.effectiveDepartureTime
+import com.example.learning.departures.TransitMode
+import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.filters.shortStandName
 import com.example.learning.printTime
-import com.example.learning.shortStandName
+import com.example.learning.realtime.StopTimesRecordWithRealtime
+import com.example.learning.realtime.effectiveDepartureTime
+import com.example.learning.stops.GlobbedStopRecord
 import com.example.learning.timeDisplay
-import com.example.learning.repos.GlobbedStopRecord
-import com.example.learning.repos.TransitMode
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 

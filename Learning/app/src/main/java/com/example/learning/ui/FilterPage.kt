@@ -40,7 +40,7 @@ import com.example.learning.BackHeader
 import com.example.learning.FilterNavEvent
 import com.example.learning.FilterTabs
 import com.example.learning.FilterViewModel
-import com.example.learning.TransitFilterOptions
+import com.example.learning.filters.TransitFilterOptions
 
 /**
  * Route-level FilterPage, driven by its own [FilterViewModel]. The staged selection lives in that
