@@ -76,13 +76,13 @@ class TripsViewModelTest {
     // The static header's route text is derived in the ViewModel (not the composable) so it's
     // testable: it comes off the trip's first stop-time.
     @Test
-    fun `tripHeader exposes the route names from the first stop`() = runTest(rule.dispatcher) {
+    fun `a trip's header shows its route names`() = runTest(rule.dispatcher) {
         val vm = buildVm()
         assertEquals(TripHeader("100", "Route 100"), vm.tripHeader.value)
     }
 
     @Test
-    fun `tripHeader is null when the trip has no stops`() = runTest(rule.dispatcher) {
+    fun `a trip with no stops has no header`() = runTest(rule.dispatcher) {
         val vm = TripsViewModel("T1", "S2", date, buildTransitInfo())
         assertNull(vm.tripHeader.value)
     }
@@ -123,7 +123,7 @@ class TripsViewModelTest {
         }
 
     @Test
-    fun `onBackClicked emits PopBack`() = runTest(rule.dispatcher) {
+    fun `the back button leaves the trip`() = runTest(rule.dispatcher) {
         val vm = buildVm()
         vm.navEvents.test {
             vm.onBackClicked()
@@ -133,7 +133,7 @@ class TripsViewModelTest {
     }
 
     @Test
-    fun `onStopClicked emits PopBack`() = runTest(rule.dispatcher) {
+    fun `tapping a stop in a trip goes back to Home`() = runTest(rule.dispatcher) {
         val vm = buildVm()
         vm.navEvents.test {
             vm.onStopClicked("S1")
@@ -145,7 +145,7 @@ class TripsViewModelTest {
     // A single gesture that delivers two intents (fast double-tap, or a tap landing during the slide
     // transition) must pop the stack once, not twice.
     @Test
-    fun `duplicate onBackClicked pops back once`() = runTest(rule.dispatcher) {
+    fun `pressing back twice in quick succession leaves the trip once`() = runTest(rule.dispatcher) {
         val vm = buildVm()
         vm.navEvents.test {
             vm.onBackClicked()

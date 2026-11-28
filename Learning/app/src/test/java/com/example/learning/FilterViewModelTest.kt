@@ -128,7 +128,7 @@ class FilterViewModelTest {
     }
 
     @Test
-    fun `toggleStaged adds and removes without committing`() = runTest(rule.dispatcher) {
+    fun `tapping a chip on the filter page selects and deselects it without applying it`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
         val homeViewModel = HomeViewModel(transitInfo)
         val vm = FilterViewModel(transitInfo)
@@ -142,7 +142,7 @@ class FilterViewModelTest {
     }
 
     @Test
-    fun `applyStaging commits the staged set and emits PopBack`() = runTest(rule.dispatcher) {
+    fun `applying the filter page's selection uses it on Home and goes back`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
         val homeViewModel = HomeViewModel(transitInfo)
         val vm = FilterViewModel(transitInfo)
@@ -174,7 +174,7 @@ class FilterViewModelTest {
     }
 
     @Test
-    fun `resetStaging empties staging and leaves the committed set until apply`() = runTest(rule.dispatcher) {
+    fun `resetting the filter page clears its selection but leaves Home's until applied`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
         val homeViewModel = HomeViewModel(transitInfo)
         homeViewModel.toggleFilterForBusStops(busRoute370)
@@ -190,7 +190,7 @@ class FilterViewModelTest {
 
     // Back discards: the staged edits never reach Home.
     @Test
-    fun `onBackClicked emits PopBack and discards staging`() = runTest(rule.dispatcher) {
+    fun `going back from the filter page discards its selection`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
         val homeViewModel = HomeViewModel(transitInfo)
         val vm = FilterViewModel(transitInfo)
@@ -208,7 +208,7 @@ class FilterViewModelTest {
     // A single gesture that delivers two intents (fast double-tap, or a tap landing during the slide
     // transition) must pop once; the latch re-arms once the screen is shown again.
     @Test
-    fun `duplicate applyStaging navigates once until the screen is shown again`() = runTest(rule.dispatcher) {
+    fun `applying twice in quick succession goes back once, until the page is shown again`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
 
         vm.navEvents.test {
@@ -252,7 +252,7 @@ class FilterViewModelTest {
     }
 
     @Test
-    fun `selectedFilterTab defaults to the first tab and follows the user's pick`() = runTest(rule.dispatcher) {
+    fun `the filter page opens on its first tab and switches to the one picked`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
 
         assertEquals(FilterTabs.Modes, vm.selectedFilterTab.value)
@@ -262,7 +262,7 @@ class FilterViewModelTest {
     }
 
     @Test
-    fun `selectedFilterTab is null when the stop has no filters at all`() = runTest(rule.dispatcher) {
+    fun `a stop with no filters has no filter tab selected`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(dep("370", "Downtown")))
 
         assertNull(vm.selectedFilterTab.value)
@@ -270,7 +270,7 @@ class FilterViewModelTest {
     }
 
     @Test
-    fun `visibleOptions holds the selected tab's chips, numerics first`() = runTest(rule.dispatcher) {
+    fun `a filter tab shows its own chips, numbers first`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
 
         vm.selectFilterTab(FilterTabs.Routes)

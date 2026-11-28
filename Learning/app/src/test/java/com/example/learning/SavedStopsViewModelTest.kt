@@ -82,7 +82,7 @@ class SavedStopsViewModelTest {
     }
 
     @Test
-    fun `savedStops hydrates each stop with its filter combos`() = runTest(rule.dispatcher) {
+    fun `each saved stop is listed with its saved filter combos`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(SavedStopEntry("G1", listOf(listOf(filter100)))))
         val saved = vm.savedStops.value.single()
         assertEquals("G1", saved.stop.globbedStopId)
@@ -100,7 +100,7 @@ class SavedStopsViewModelTest {
     }
 
     @Test
-    fun `onSavedStopSelected focuses the stop and applies its combo to Home`() = runTest(rule.dispatcher) {
+    fun `choosing a saved combo shows that stop on Home with its filters`() = runTest(rule.dispatcher) {
         val (vm, homeViewModel, settings) =
             buildVmPair(listOf(SavedStopEntry("G1", listOf(listOf(filter100)))))
 
@@ -111,7 +111,7 @@ class SavedStopsViewModelTest {
     }
 
     @Test
-    fun `naked onSavedStopSelected clears the Home filters`() = runTest(rule.dispatcher) {
+    fun `choosing a saved stop without filters clears Home's filters`() = runTest(rule.dispatcher) {
         val (vm, homeViewModel, _) = buildVmPair(listOf(SavedStopEntry("G1")))
         // Start with something selected, so clearing is an observable change rather than a no-op.
         homeViewModel.toggleFilterForBusStops(filter100)
@@ -122,7 +122,7 @@ class SavedStopsViewModelTest {
     }
 
     @Test
-    fun `duplicate onSavedStopSelected navigates to Home once`() = runTest(rule.dispatcher) {
+    fun `choosing a saved stop twice in quick succession goes to Home once`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(SavedStopEntry("G1", listOf(listOf(filter100)))))
         vm.navEvents.test {
             vm.onSavedStopSelected(stop, setOf(filter100))
@@ -134,7 +134,7 @@ class SavedStopsViewModelTest {
     }
 
     @Test
-    fun `removeCombo drops just that combo, keeping the stop`() = runTest(rule.dispatcher) {
+    fun `removing a combo removes only that combo, keeping the stop saved`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(SavedStopEntry("G1", listOf(listOf(filter100), listOf(filter200)))))
         vm.removeCombo("G1", setOf(filter100))
         val saved = vm.savedStops.value.single()

@@ -68,7 +68,7 @@ class PickStopViewModelTest {
     }
 
     @Test
-    fun `onStopSelected emits PopBack`() = runTest(rule.dispatcher) {
+    fun `picking a stop goes back`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.navEvents.test {
             vm.onStopSelected(stop)
@@ -78,7 +78,7 @@ class PickStopViewModelTest {
     }
 
     @Test
-    fun `duplicate onStopSelected pops back once`() = runTest(rule.dispatcher) {
+    fun `picking a stop twice in quick succession goes back once`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.navEvents.test {
             vm.onStopSelected(stop)
@@ -90,7 +90,7 @@ class PickStopViewModelTest {
     }
 
     @Test
-    fun `onStopSelected closes the search`() = runTest(rule.dispatcher) {
+    fun `picking a stop closes the search`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.onSearchExpandedChange(true)
 
@@ -99,7 +99,7 @@ class PickStopViewModelTest {
     }
 
     @Test
-    fun `onStopSelected turns off follow-my-location`() = runTest(rule.dispatcher) {
+    fun `picking a stop turns off follow-my-location`() = runTest(rule.dispatcher) {
         val (vm, _, _, _, fakeSettingsSource) = buildVm()
 
         assertTrue(fakeSettingsSource.followLocation.first())

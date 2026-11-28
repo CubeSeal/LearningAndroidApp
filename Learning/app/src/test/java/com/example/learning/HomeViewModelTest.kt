@@ -133,7 +133,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `scrollToTop fires when data loads`() = runTest(rule.dispatcher) {
+    fun `the departure list scrolls to the top when departures load`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(dep("100", "Downtown")))
         vm.scrollToTop.test {
             awaitItem()
@@ -142,7 +142,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `onEditStopClicked emits OpenPickStop`() = runTest(rule.dispatcher) {
+    fun `the edit-stop button opens the stop picker`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.navEvents.test {
             vm.onEditStopClicked()
@@ -152,7 +152,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `onOpenFilters emits OpenFilters`() = runTest(rule.dispatcher) {
+    fun `asking for more filters opens the filter page`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.navEvents.test {
             vm.onOpenFilters()
@@ -195,7 +195,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `onDepartureClicked emits OpenTrip with correct ids`() = runTest(rule.dispatcher) {
+    fun `tapping a departure opens its trip`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(dep("100", "Downtown")))
         vm.navEvents.test {
             val record = vm.associatedStopTimes.value.first().second
@@ -210,7 +210,7 @@ class HomeViewModelTest {
     // A 25:30 departure leaves at 1:30am tomorrow but belongs to today's service: the trip must open
     // on today, or the Trips screen would place the whole trip a day late.
     @Test
-    fun `onDepartureClicked opens an after-midnight departure on its service day`() = runTest(rule.dispatcher) {
+    fun `tapping an after-midnight departure opens its trip on its service day`() = runTest(rule.dispatcher) {
         val afterMidnight = today.atStartOfDay().plusHours(25).plusMinutes(30)
         val (vm, _) = buildVm(listOf(dep("100", "Downtown", at = afterMidnight)))
         vm.navEvents.test {
@@ -223,7 +223,7 @@ class HomeViewModelTest {
     // A single gesture that delivers two intents (fast double-tap, or a tap landing during the slide
     // transition) must push one destination; the latch re-arms once the screen is shown again.
     @Test
-    fun `duplicate onDepartureClicked navigates once until the screen is shown again`() = runTest(rule.dispatcher) {
+    fun `tapping a departure twice in quick succession opens it once, until Home is shown again`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(listOf(dep("100", "Downtown")))
         vm.navEvents.test {
             val record = vm.associatedStopTimes.value.first().second
@@ -240,7 +240,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `addSavedStop emits snackbar message containing stop name`() = runTest(rule.dispatcher) {
+    fun `saving a stop confirms it by name`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm()
         vm.snackbarMessages.test {
             vm.addSavedStop(stop)
@@ -251,7 +251,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `addSavedStop with active filters saves them as a combo`() = runTest(rule.dispatcher) {
+    fun `saving a stop with filters on saves them as a combo`() = runTest(rule.dispatcher) {
         val testDepartures = listOf(dep("100", "Downtown"))
         val (vm, _, _, _, fakeSettingsSource) = buildVm(testDepartures)
 
@@ -267,7 +267,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `addSavedStop with no active filters saves a naked stop`() = runTest(rule.dispatcher) {
+    fun `saving a stop with no filters on saves just the stop`() = runTest(rule.dispatcher) {
         val (vm, _, _, _, fakeSettingsSource) = buildVm()
 
         vm.addSavedStop(stop)
@@ -375,13 +375,13 @@ class HomeViewModelTest {
     )
 
     @Test
-    fun `followLocation defaults to true`() = runTest(rule.dispatcher) {
+    fun `following my location is on by default`() = runTest(rule.dispatcher) {
         val (vm, _) = buildVm(stops = listOf(stop, stop2))
         assertTrue(vm.followLocation.value)
     }
 
     @Test
-    fun `toggleFollowLocation flips and persists`() = runTest(rule.dispatcher) {
+    fun `turning following off and on again is remembered`() = runTest(rule.dispatcher) {
         val (vm, _, _, _, fakeSettingsSource) = buildVm(stops = listOf(stop, stop2))
 
         vm.toggleFollowLocation()
