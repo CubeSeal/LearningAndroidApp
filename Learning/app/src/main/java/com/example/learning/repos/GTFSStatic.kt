@@ -251,7 +251,7 @@ sealed interface GtfsValidation {
  * starts serving departures. Returns [GtfsValidation.Ok] if the DB is trustworthy, or
  * [GtfsValidation.Invalid] with a human-readable reason otherwise.
  *
- * Called once at startup in [ApplicationRepos.initAll]; on [GtfsValidation.Invalid] the app shows
+ * Called once at startup by [ApplicationRepos.startup]; on [GtfsValidation.Invalid] the app shows
  * an error screen and halts rather than crashing mid-use.
  */
 internal fun validateGtfsDb(db: GtfsDatabase): GtfsValidation {

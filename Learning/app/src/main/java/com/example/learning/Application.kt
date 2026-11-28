@@ -1,10 +1,7 @@
 package com.example.learning
 
-import android.Manifest
 import android.app.Application
 import android.content.Context
-import android.util.Log
-import androidx.annotation.RequiresPermission
 import com.example.learning.db.GtfsDatabase
 import com.example.learning.repos.AppForegroundSource
 import com.example.learning.repos.ClockSource
@@ -34,10 +31,6 @@ import com.example.learning.repos.validateGtfsDb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 // Basic Interface Container for Application Repos
@@ -50,9 +43,7 @@ interface AppContainer {
     val clock: ClockSource
     val appForeground: AppForegroundSource
     val transitInfo: TransitInfo
-    val loaded: StateFlow<Boolean>
-    val loadError: StateFlow<String?>
-    suspend fun initAll()
+    val startup: AppStartup
 }
 
 class ApplicationRepos(private val applicationContext: Context) : AppContainer {
@@ -67,10 +58,6 @@ class ApplicationRepos(private val applicationContext: Context) : AppContainer {
     override val clock = SystemClockSource()
     override val appForeground = ProcessLifecycleForegroundSource()
 
-    override val loaded = MutableStateFlow(false)
-    override val loadError = MutableStateFlow<String?>(null)
-
-
     override val transitInfo by lazy {
         TransitInfo(
             gtfsStaticRepository = gtfsStaticRepository,
@@ -83,43 +70,21 @@ class ApplicationRepos(private val applicationContext: Context) : AppContainer {
         )
     }
 
-    override suspend fun initAll() {
-        withContext(Dispatchers.Default) {
-            Log.d("INIT", "Start loading...")
-
-            locationRepo.onPermissionGranted()
-
-            // Provision then validate: the DB is never bundled, so on a missing/invalid DB we
-            // force-download the latest release before validating. Validating first would deadlock
-            // the cold-start bootstrap (an empty DB can never become valid without a sync).
-            val ctx = applicationContext
-            val outcome = bootstrapGtfs(
-                validate = { validateGtfsDb(GtfsDatabase.getInstance(ctx)) },
-                sync = {
-                    gtfsStaticRepository.syncGtfsDatabase(
-                        ghOwner = GTFS_GH_OWNER,
-                        ghRepo = GTFS_GH_REPO,
-                        force = true,
-                    )
-                },
-            )
-            if (outcome is GtfsValidation.Invalid) {
-                Log.e("INIT", "DB bootstrap failed: ${outcome.reason}")
-                loadError.update { outcome.reason }
-                return@withContext
-            }
-
-            Log.d("INIT", "Finished loading.")
-        }
-
-        if (loadError.value == null) loaded.update { true }
+    // Provision then validate: the DB is never bundled, so on a missing/invalid DB we force-download
+    // the latest release before validating. Validating first would deadlock the cold-start bootstrap
+    // (an empty DB can never become valid without a sync).
+    override val startup = AppStartup(locationRepo, applicationScope) {
+        bootstrapGtfs(
+            validate = { validateGtfsDb(GtfsDatabase.getInstance(applicationContext)) },
+            sync = {
+                gtfsStaticRepository.syncGtfsDatabase(
+                    ghOwner = GTFS_GH_OWNER,
+                    ghRepo = GTFS_GH_REPO,
+                    force = true,
+                )
+            },
+        )
     }
-}
-
-enum class LoadState {
-    StartLoaded,
-    DelayedLoad,
-    NeverLoad
 }
 
 class FakeAppContainer(
@@ -131,12 +96,13 @@ class FakeAppContainer(
     // Real time even here: a smoke-tested UI should still tick over.
     override val clock: ClockSource = SystemClockSource(),
     override val appForeground: AppForegroundSource = FakeAppForegroundSource(),
-    val loadBehaviour: LoadState = LoadState.StartLoaded
+    // What starting up does: loads at once by default; return Invalid to see the error screen, or
+    // suspend forever (awaitCancellation) to see the loading one.
+    bootstrap: suspend () -> GtfsValidation = { GtfsValidation.Ok },
 ) : AppContainer {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    override val loaded = MutableStateFlow(loadBehaviour == LoadState.StartLoaded)
-    override val loadError = MutableStateFlow<String?>(null)
+    override val startup = AppStartup(locationRepo, applicationScope, bootstrap)
     override val transitInfo by lazy {
         TransitInfo(
             gtfsStaticRepository,
@@ -148,17 +114,12 @@ class FakeAppContainer(
             applicationScope
         )
     }
-
-    override suspend fun initAll() {
-        if (loadError.value == null && loadBehaviour != LoadState.NeverLoad) loaded.update { true }
-    }
 }
 
 open class LearningApplication : Application() {
     // This holds the data layer
     lateinit var repos: AppContainer
 
-    @RequiresPermission(allOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
     override fun onCreate() {
         super.onCreate()
         // Initialise the App repos with the production instance.

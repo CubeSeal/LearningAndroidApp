@@ -5,6 +5,7 @@ package com.example.learning
 // Helper for finding the start destination in the graph
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -43,8 +44,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -60,7 +61,6 @@ import com.example.learning.ui.SavedStopsScreen
 import com.example.learning.ui.TripsScreen
 import com.example.learning.ui.WonderHeader
 import com.example.learning.ui.theme.TfNSWTheme
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -95,49 +95,37 @@ fun NavController.resetTo(route: Any) {
 }
 
 class MainActivity : ComponentActivity() {
+    // Without location the app still works: the user searches for a stop instead of following one.
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        when {
-            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                    permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true -> {
-                println("Location permission granted")
-                // NOW initialize repos after permission is granted
-                lifecycleScope.launch {
-                    val app = application as LearningApplication
-                    app.repos.initAll()
-                }
-            }
-
-            else -> {
-                println("Location permission denied")
-                finish()
-            }
-        }
+        (application as LearningApplication).repos.startup.start(locationGranted = permissions.values.any { it })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as LearningApplication
 
-        // Request permissions on startup
-        requestPermissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
+        val locationPermissions = arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
         )
+        val granted = locationPermissions.any {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (granted) app.repos.startup.start(locationGranted = true)
+        else requestPermissionLauncher.launch(locationPermissions)
 
         enableEdgeToEdge()
         setContent {
             TfNSWTheme {
-                val loadError by app.repos.loadError.collectAsStateWithLifecycle()
+                val loadError by app.repos.startup.loadError.collectAsStateWithLifecycle()
                 if (loadError != null) {
                     LoadingScreen("Transit data unavailable.\n\nThe schedule database could not be loaded. Please reinstall the app or wait for an automatic data update.\n\nDetail: $loadError")
                     return@TfNSWTheme
                 }
 
-                val loaded by app.repos.loaded.collectAsStateWithLifecycle()
+                val loaded by app.repos.startup.loaded.collectAsStateWithLifecycle()
                 if (!loaded) {
                     LoadingScreen("Loading...")
                     return@TfNSWTheme
