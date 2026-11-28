@@ -367,7 +367,6 @@ internal abstract class GtfsDatabase : RoomDatabase() {
      */
     companion object {
         private const val DIRECTORY = "gtfs"
-        private val FILE_NAME = Regex("""gtfs-(\d+)\.db""")
         // From before numbered files: the download, and Room's own copy of it in databases/.
         private const val LEGACY_DOWNLOAD = "gtfs_downloaded.db"
         private const val LEGACY_ROOM_COPY = "gtfs.db"
@@ -379,7 +378,7 @@ internal abstract class GtfsDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): GtfsDatabase =
             instance ?: synchronized(this) {
-                instance ?: open(context, newestFileRemovingOthers(context)).also { instance = it }
+                instance ?: open(context, databaseFileAtStartup(context)).also { instance = it }
             }
 
         /**
@@ -390,7 +389,7 @@ internal abstract class GtfsDatabase : RoomDatabase() {
          */
         suspend fun replaceWith(context: Context, newDbFile: File, closeOldAfter: Duration = 10.seconds): Job {
             val new = withContext(Dispatchers.IO) {
-                val target = numberedFile(context, (numberedFiles(context).maxOfOrNull { it.first } ?: 0) + 1)
+                val target = File(directory(context), nextDatabaseFileName(fileNames(context)))
                 if (!newDbFile.renameTo(target)) {
                     newDbFile.copyTo(target)
                     newDbFile.delete()
@@ -418,23 +417,22 @@ internal abstract class GtfsDatabase : RoomDatabase() {
 
         private fun directory(context: Context) = File(context.filesDir, DIRECTORY).apply { mkdirs() }
 
-        private fun numberedFile(context: Context, number: Long) = File(directory(context), "gtfs-$number.db")
+        private fun fileNames(context: Context) = directory(context).list().orEmpty().toList()
 
-        private fun numberedFiles(context: Context): List<Pair<Long, File>> =
-            directory(context).listFiles().orEmpty().mapNotNull { file ->
-                FILE_NAME.matchEntire(file.name)?.let { it.groupValues[1].toLong() to file }
+        // Carries out databaseFilesAtStartup's decisions. At startup nothing holds an older file open, so
+        // leftovers from a swap the process died during can go.
+        private fun databaseFileAtStartup(context: Context): File {
+            val legacyDownload = File(context.filesDir, LEGACY_DOWNLOAD)
+            val plan = databaseFilesAtStartup(fileNames(context), legacyDownloadExists = legacyDownload.exists())
+            val open = File(directory(context), plan.open)
+            when (plan.legacyDownload) {
+                LegacyDownload.MoveIn -> legacyDownload.renameTo(open)
+                LegacyDownload.Remove -> legacyDownload.delete()
+                LegacyDownload.None -> Unit
             }
-
-        // At startup nothing holds an older file, so any left (the process died mid-swap) go now.
-        // An install from before numbered files brings its download in as the first.
-        private fun newestFileRemovingOthers(context: Context): File {
-            File(context.filesDir, LEGACY_DOWNLOAD).takeIf { it.exists() }
-                ?.renameTo(numberedFile(context, 1))
             context.deleteDatabase(LEGACY_ROOM_COPY)
-
-            val files = numberedFiles(context).sortedBy { it.first }.map { it.second }
-            files.dropLast(1).forEach { SQLiteDatabase.deleteDatabase(it) }
-            return files.lastOrNull() ?: numberedFile(context, 1)
+            plan.remove.forEach { SQLiteDatabase.deleteDatabase(File(directory(context), it)) }
+            return open
         }
     }
 }
