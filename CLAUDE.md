@@ -205,6 +205,19 @@ encounter order of a `Set` or a `groupBy`'s keys. Enum constants are ordered del
 `TransitMode` lists `TRAIN` before `BUS` — and carry an explicit `rank` rather than leaning on
 `ordinal`, so the ordering survives someone reordering the constants.
 
+**Names err towards too descriptive, never too terse or cute.** A name that is both terse and
+descriptive is ideal; when the two pull apart, take the longer, plainer one. Use the platform's or
+the domain's own word rather than an invented one: Android says foreground/background, so the seam
+is `AppForegroundSource.inForeground`, not "visibility"; GTFS says stop times and service dates, so
+the code does too. Then fit the patterns the codebase already has:
+
+- A seam is a `<Thing>Source` interface (`ClockSource`, `LocationSource`, `AppForegroundSource`).
+- A production implementation is named for where its data comes from (`SystemClockSource`,
+  `ProcessLifecycleForegroundSource`, `GtfsRealtimeRepository`); its fake is `Fake<Interface>`.
+- Boolean state reads as a predicate (`hasPermission`, `inForeground`, `pickupAllowed`).
+- A fake's driver is a verb for the world changing (`advanceMinutes`, `changeLocation`,
+  `goOffline`, `moveToBackground`), not a setter.
+
 ## Conventions
 
 - Domain/record data classes consumed by Compose are annotated `@Immutable`. Keep them flat — joins and filtering are done in SQL (see DAO) rather than by nesting/mutating object graphs in Kotlin.
