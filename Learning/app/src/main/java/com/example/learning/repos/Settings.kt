@@ -59,6 +59,11 @@ private fun List<SavedStopEntry>.withoutCombo(stopId: String, combo: List<Transi
         if (entry.stopId == stopId) entry.copy(combos = entry.combos - listOf(combo)) else entry
     }
 
+// The on-disk form of saved stops. It outlives any one version of the app, so a change here must still
+// read what earlier versions wrote.
+internal fun encodeSavedStopEntries(entries: List<SavedStopEntry>): String = Json.encodeToString(entries)
+internal fun decodeSavedStopEntries(json: String): List<SavedStopEntry> = Json.decodeFromString(json)
+
 class SettingsRepository(private val context: Context) : SettingsSource {
     private object Keys {
         val HOME_STOP_ID = stringPreferencesKey("home_stop_id")
@@ -94,14 +99,14 @@ class SettingsRepository(private val context: Context) : SettingsSource {
 
     private suspend fun editSavedStops(transform: (List<SavedStopEntry>) -> List<SavedStopEntry>) {
         context.settingsDataStore.edit { prefs ->
-            prefs[Keys.SAVED_STOP_ENTRIES] = Json.encodeToString(transform(prefs.readSavedStops()))
+            prefs[Keys.SAVED_STOP_ENTRIES] = encodeSavedStopEntries(transform(prefs.readSavedStops()))
             prefs.remove(Keys.SAVED_STOPS) // migrated in; drop the legacy key
         }
     }
 
     // Read the JSON entries, falling back to migrating the legacy id-set into naked entries.
     private fun Preferences.readSavedStops(): List<SavedStopEntry> =
-        this[Keys.SAVED_STOP_ENTRIES]?.let { Json.decodeFromString<List<SavedStopEntry>>(it) }
+        this[Keys.SAVED_STOP_ENTRIES]?.let(::decodeSavedStopEntries)
             ?: (this[Keys.SAVED_STOPS] ?: emptySet()).map { SavedStopEntry(it) }
 }
 

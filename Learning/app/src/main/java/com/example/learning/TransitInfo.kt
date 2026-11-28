@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.LocalDate
@@ -71,6 +72,8 @@ private fun RealtimeTripInfo.at(stop: RealtimeStopUpdate, run: StopTimesRecord) 
     skipped = stop.skipped,
 )
 
+// Saved combos are stored by serial name, so each variant pins the name it was first saved under:
+// the class can then move or be renamed without losing what users have saved (SavedStopsFormatTest).
 @Serializable
 sealed interface TransitFilterOptions: Comparable<TransitFilterOptions> {
     // Mandatory rank params
@@ -88,6 +91,7 @@ sealed interface TransitFilterOptions: Comparable<TransitFilterOptions> {
             { it.filterLabel })
 
     @Serializable
+    @SerialName("com.example.learning.TransitFilterOptions.TransportMode")
     data class TransportMode(val mode: TransitMode): TransitFilterOptions {
         override val typeRank = 0
         override val modeRank = mode.rank
@@ -95,6 +99,7 @@ sealed interface TransitFilterOptions: Comparable<TransitFilterOptions> {
     }
 
     @Serializable
+    @SerialName("com.example.learning.TransitFilterOptions.StopStand")
     data class StopStand(val stopStand: String, val mode: TransitMode): TransitFilterOptions {
         override val typeRank = 1
         override val modeRank = mode.rank
@@ -103,6 +108,7 @@ sealed interface TransitFilterOptions: Comparable<TransitFilterOptions> {
     }
 
     @Serializable
+    @SerialName("com.example.learning.TransitFilterOptions.RouteShortName")
     data class RouteShortName(val routeShortName: String, val mode: TransitMode): TransitFilterOptions {
         override val typeRank = 2
         override val modeRank = mode.rank
@@ -111,6 +117,7 @@ sealed interface TransitFilterOptions: Comparable<TransitFilterOptions> {
     }
 
     @Serializable
+    @SerialName("com.example.learning.TransitFilterOptions.TripHeadsign")
     data class TripHeadsign(val tripHeadsign: String): TransitFilterOptions {
         override val typeRank = 3
         override val modeRank = 0
