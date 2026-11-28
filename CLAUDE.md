@@ -84,7 +84,36 @@ cd Learning
 ./gradlew connectedDebugAndroidTest                                 # Room DB tests (needs device)
 ```
 
+No device? The dev shell's SDK includes the emulator and an API 35 image, so a throwaway headless
+one works (needs `/dev/kvm`): `avdmanager create avd -n test -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6`,
+then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect`, wait for
+`adb shell getprop sys.boot_completed` to read `1`, and run the connected tests.
+
 The **humble-object** regime below applies to the **app** (`Learning/`). The converter (`tools/gtfs-converter/`) has its **own hermetic tests** for the build pipeline: the input IO boundary is the `GtfsRowSource` interface (`FileGtfsRowSource` reads CSVs in production; `InMemoryGtfsRowSource` is the test fake), and `buildDatabaseInto(conn, feeds)` builds into an in-memory `jdbc:sqlite::memory:` connection the test queries directly — so the merge/prefix/glob behaviour is asserted state-based with no files. Run them with `Learning/gradlew -p tools/gtfs-converter test` (the converter has no wrapper of its own; borrow the app's). What stays **outside** tests is `main()`'s IO glue — the network download and the `gh`-shelling release — verified manually by running it (`TFNSW_API_KEY=<key> gradle run`) and inspecting the output DB.
+
+### The TDD loop: red, green, **refactor**
+
+Every change is red → green → refactor, and the refactor step is not optional: a change isn't
+done, or described as a jj change, until it has had a refactor pass. (The `tdd` skill has the
+general method; this is how it applies here.)
+
+- **Red, for the right reason.** Run the new test and read the failure: it should fail on the
+  behaviour it specifies, not on setup. Prefer a behavioural red to a compile error — add the new
+  parameter or type with no behaviour first, then watch the assertion fail. A test added to pin
+  behaviour that already passes is checked by temporarily reverting the fix and seeing it go red.
+- **Green, simply.** The smallest change that passes, with no tidying mixed in ("make it run,
+  *then* make it right").
+- **Refactor, across everything the change touched** — production code *and* tests, keeping every
+  test green. Apply the code style philosophy below: delete the redundant mechanism (a second
+  copy of logic you just wrote is the commonest smell — `syncKeepingCurrentOnFailure` replaced two
+  try/catches), put behaviour on the type, name things per the naming rule, fold duplicated test
+  fixtures into one helper (`realtimeForTrip100`), and fix any comments and `CLAUDE.md` text the
+  change made stale. Carry it through code the change touched, not the whole codebase.
+- **A refactor doesn't change behaviour or tests' meaning.** If it does (e.g. it starts letting
+  cancellation through), that's a behaviour change: give it its own failing test first.
+- **When a test fails unexpectedly, ask whether it's the code or the harness** before changing
+  code — e.g. `advanceUntilIdle()` doesn't run `backgroundScope` work (use `runCurrent()`), and
+  `runTest`'s virtual time makes a `delay` grace period pass instantly.
 
 ### Test boundary rule (humble-object regime)
 
