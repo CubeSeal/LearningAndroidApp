@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(jj git push)",
+      "Bash(jj git push *)"
+    ]
+  }
+}
