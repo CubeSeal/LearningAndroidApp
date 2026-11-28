@@ -75,7 +75,8 @@ then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indi
 ### Module layout: where the app stands
 
 **Domain slices done; screens not yet (2026-11-28).** Under `com.example.learning`, one way only
-(each depends only on those listed before it):
+(each imports only those listed before it; `SliceDependenciesTest` fails otherwise, and on a slice
+directory missing from its list):
 
 - `platform` — the device seams (clock + `AGENCY_TIME_ZONE`, location + `LatLon`, foreground, files)
 - `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time
