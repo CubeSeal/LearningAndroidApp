@@ -314,13 +314,9 @@ interface GtfsDao {
         COALESCE(B.globbed_stop_name, A.stop_name) as globbedStopName
     FROM stops A
     LEFT JOIN globbed_stops B ON A.stop_id = B.stop_id
-    ORDER BY ((stop_lat - :userLat) * (stop_lat - :userLat) + :longitudeScaleSquared * (stop_lon - :userLon) * (stop_lon - :userLon)) ASC
-    LIMIT :limit
 """
     )
-    suspend fun getNearestStopsWithGlobbedStops(
-        userLat: Double, userLon: Double, longitudeScaleSquared: Double, limit: Int,
-    ): List<StopWithGlobbedInfo>
+    suspend fun getAllStopsWithGlobbedStops(): List<StopWithGlobbedInfo>
 
     @Query(
         """

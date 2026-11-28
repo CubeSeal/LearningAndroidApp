@@ -265,7 +265,19 @@ data class StopRecord(
 
 // How much shorter a degree of longitude is than one of latitude at [latitude], squared, for ranking by
 // distance on the ground with squared differences in degrees (accurate enough at stop-to-stop scale).
-fun longitudeScaleSquaredAt(latitude: Double): Double = cos(Math.toRadians(latitude)).pow(2)
+private fun longitudeScaleSquaredAt(latitude: Double): Double = cos(Math.toRadians(latitude)).pow(2)
+
+/**
+ * The globbed stops of the [physicalStops] physical stops nearest [location], nearest first. Counted in
+ * physical stops, so where several platforms share a station fewer globbed stops come back. The real
+ * repository and the fake both rank through this, so they can't drift apart.
+ */
+fun List<GlobbedStopRecord>.closestTo(location: LatLon, physicalStops: Int): List<GlobbedStopRecord> =
+    flatMap { glob -> glob.stopRecords.map { stop -> stop to glob } }
+        .sortedBy { (stop, _) -> location.squaredDistanceInLatitudeDegreesTo(stop.stopLoc) }
+        .take(physicalStops)
+        .groupBy({ (_, glob) -> glob.globbedStopId to glob.globbedStopName }, { (stop, _) -> stop })
+        .map { (glob, stops) -> GlobbedStopRecord(glob.first, glob.second, stops) }
 
 fun parseGtfsOffset(time: String): Duration {
     val (hours, mins, secs) = time.trim().split(":").map { it.toLong() }
@@ -367,6 +379,7 @@ class GtfsStaticRepository(
     private val db get() = GtfsDatabase.getInstance(context)
     private val gtfsDao get() = db.gtfsDao()
     private var _serviceCalendar: ServiceCalendar? = null
+    private var _allGlobbedStops: List<GlobbedStopRecord>? = null
     override val databaseVersion = MutableStateFlow(0)
 
     override suspend fun getServiceCalendar(): ServiceCalendar =
@@ -388,16 +401,17 @@ class GtfsStaticRepository(
         return gtfsDao.getStopsByNameWithGlobbedStops(globbedStopName).collateToGlobbedStopRecord()
     }
 
-    override suspend fun getNClosestStops(location: LatLon, length: Int): List<GlobbedStopRecord> {
-        // TODO: Since there's no globbed level stop lat lon yet the length only works at the non-globbed level. Thus it
-        //  is very likely that queries near a train station will get globbed together and you'll get less than the
-        //  arg length.
-        return gtfsDao
-            .getNearestStopsWithGlobbedStops(
-                location.latitude, location.longitude, longitudeScaleSquaredAt(location.latitude), length,
-            )
+    override suspend fun getNClosestStops(location: LatLon, length: Int): List<GlobbedStopRecord> =
+        allGlobbedStops().closestTo(location, length)
+
+    // Every stop, read once per database and ranked in memory on each location update, rather than a
+    // query that sorts the whole table each time. Rows missing a name or position are left out rather
+    // than failing the lot.
+    private suspend fun allGlobbedStops(): List<GlobbedStopRecord> =
+        _allGlobbedStops ?: gtfsDao.getAllStopsWithGlobbedStops()
+            .filter { it.stopName != null && it.stopLat != null && it.stopLon != null }
             .collateToGlobbedStopRecord()
-    }
+            .also { _allGlobbedStops = it }
 
     override suspend fun getScheduledStopTimesByStop(
         globbedStopRecord: GlobbedStopRecord,
@@ -530,6 +544,7 @@ class GtfsStaticRepository(
             GtfsDatabase.replaceWith(context, dbFile)  // moves dbFile into place
 
             _serviceCalendar = null
+            _allGlobbedStops = null
 
             // ── Write timestamp only after everything succeeded ──────
             fileRepository.writeFile(timestampFile, remoteTimestamp.toString())
@@ -576,26 +591,8 @@ class FakeStaticGtfsSource(
     override suspend fun getGlobbedStopsByName(globbedStopName: String): List<GlobbedStopRecord> =
         globbedStops.filter { it.globbedStopName.contains(globbedStopName) }
 
-    override suspend fun getNClosestStops(location: LatLon, length: Int): List<GlobbedStopRecord> {
-        // TODO: Mimics the same behaviour as the prod version by not necessarily giving the same length as in the arg
-        // See the comment in the prod method for details.
-        val sortedStopsWithGlobbedInfo = globbedStops
-            // Just a custom tuple to keep the globbed Stop with the stopRecord for later conversion
-            .flatMap { it.stopRecords.map { stopRecord -> stopRecord to (it.globbedStopId to it.globbedStopName)}}
-            .sortedBy { location.squaredDistanceInLatitudeDegreesTo(it.first.stopLoc) }
-
-        return sortedStopsWithGlobbedInfo
-            .take(length)
-            // Group by Globbed Stop ID
-            .groupBy { it.second }
-            .map {
-                GlobbedStopRecord(
-                   globbedStopId = it.key.first,
-                   globbedStopName = it.key.second,
-                   stopRecords = it.value.map { (record, _ ) -> record }
-                )
-            }
-    }
+    override suspend fun getNClosestStops(location: LatLon, length: Int): List<GlobbedStopRecord> =
+        globbedStops.closestTo(location, length)
 
     override suspend fun getScheduledStopTimesByStop(globbedStopRecord: GlobbedStopRecord): List<ScheduledStopTime> =
         scheduledStopTimes.filter { it.globbedStopId == globbedStopRecord.globbedStopId }
