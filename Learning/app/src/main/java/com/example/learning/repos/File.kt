@@ -49,12 +49,12 @@ class FakeFileRepository(files: Map<String, String>, directoryString: String): F
     override suspend fun writeFile(filename: String, content: String): Unit {
         createdFiles[filename] = content
         existedFiles.remove(filename)
+        deletedFiles.remove(filename)
     }
 
     override suspend fun readFile(filename: String): String? {
-        return createdFiles.getOrElse(filename) {
-            existedFiles.getOrDefault(filename, null)
-        }
+        if (filename in deletedFiles) return null
+        return createdFiles[filename] ?: existedFiles[filename]
     }
 
     override suspend fun deleteFile(filename: String): Boolean {
