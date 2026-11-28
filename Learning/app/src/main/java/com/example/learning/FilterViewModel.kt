@@ -3,7 +3,6 @@ package com.example.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.repos.TransitMode
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -11,7 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -53,12 +51,8 @@ private fun TransitFilterOptions.toFilterTab(): FilterTabs =
 class FilterViewModel(
     private val transitInfo: TransitInfo
 ) : ViewModel() {
-    // Nav channel
-    private val _navEvents = Channel<FilterNavEvent>(Channel.BUFFERED)
-    val navEvents: Flow<FilterNavEvent> = _navEvents.receiveAsFlow()
-
-    // Navigation locking
-    private var navigating = false
+    private val navigation = LatchedNavigationEvents<FilterNavEvent>()
+    val navEvents: Flow<FilterNavEvent> = navigation.events
 
     // Seeded at construction, which is when the screen opens.
     private val _stagedFilters = MutableStateFlow(transitInfo.selectedFilters.value)
@@ -87,13 +81,8 @@ class FilterViewModel(
         combine(filterOptionsInTabs, selectedFilterTab) { options, tab -> options[tab].orEmpty() }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    fun onScreenResumed() { navigating = false }
-
-    private fun navigate(event: FilterNavEvent) {
-        if (navigating) return
-        navigating = true
-        _navEvents.trySend(event)
-    }
+    fun onScreenResumed() = navigation.onScreenResumed()
+    private fun navigate(event: FilterNavEvent) = navigation.navigate(event)
 
     // --- FilterPage staging actions ---
     fun selectFilterTab(tab: FilterTabs) { _tabSelection.value = tab }

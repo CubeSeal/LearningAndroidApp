@@ -158,21 +158,10 @@ class HomeViewModel(
     private val _snackbarMessages = Channel<String>(Channel.BUFFERED)
     val snackbarMessages: Flow<String> = _snackbarMessages.receiveAsFlow()
 
-    private val _navEvents = Channel<HomeNavEvent>(Channel.BUFFERED)
-    val navEvents: Flow<HomeNavEvent> = _navEvents.receiveAsFlow()
-
-    // Guards against a single user gesture producing two navigations: a fast double-tap, or a tap
-    // landing during the slide transition while the leaving screen is still interactive, both queue
-    // two intents on the channel and previously pushed the destination twice (forcing a double
-    // back-press). Once we emit a nav intent the latch drops any further one until the screen is
-    // shown again ([onScreenResumed], forwarded from the composable's ON_RESUME).
-    private var navigating = false
-    fun onScreenResumed() { navigating = false }
-    private fun navigate(event: HomeNavEvent) {
-        if (navigating) return
-        navigating = true
-        _navEvents.trySend(event)
-    }
+    private val navigation = LatchedNavigationEvents<HomeNavEvent>()
+    val navEvents: Flow<HomeNavEvent> = navigation.events
+    fun onScreenResumed() = navigation.onScreenResumed()
+    private fun navigate(event: HomeNavEvent) = navigation.navigate(event)
 
     // Whether the focused stop keeps following the user's current location. Owned by TransitInfo
     // (survives independently of which screen is on the stack); this just re-exposes it.

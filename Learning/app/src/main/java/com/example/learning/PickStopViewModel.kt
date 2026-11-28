@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.repos.GlobbedStopRecord
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,11 +32,9 @@ class PickStopViewModel(
     private val _searchExpanded = MutableStateFlow(false)
     val searchExpanded: StateFlow<Boolean> = _searchExpanded.asStateFlow()
 
-    private val _navEvents = Channel<PickStopNavEvent>(Channel.BUFFERED)
-    val navEvents: Flow<PickStopNavEvent> = _navEvents.receiveAsFlow()
-
-    private var navigating = false
-    fun onScreenResumed() { navigating = false }
+    private val navigation = LatchedNavigationEvents<PickStopNavEvent>()
+    val navEvents: Flow<PickStopNavEvent> = navigation.events
+    fun onScreenResumed() = navigation.onScreenResumed()
 
     fun onQueryChange(q: String) { _query.value = q }
     fun onSearchExpandedChange(expanded: Boolean) { _searchExpanded.value = expanded }
@@ -56,17 +52,11 @@ class PickStopViewModel(
 
     fun onStopSelected(stop: GlobbedStopRecord) {
         _searchExpanded.value = false
-        if (navigating) return
-        navigating = true
-        viewModelScope.launch {
+        navigation.navigateAfter(viewModelScope) {
             transitInfo.updateFocusedBusStop(stop)
-            _navEvents.trySend(PickStopNavEvent.PopBack)
+            PickStopNavEvent.PopBack
         }
     }
 
-    fun onBackClicked() {
-        if (navigating) return
-        navigating = true
-        _navEvents.trySend(PickStopNavEvent.PopBack)
-    }
+    fun onBackClicked() = navigation.navigate(PickStopNavEvent.PopBack)
 }

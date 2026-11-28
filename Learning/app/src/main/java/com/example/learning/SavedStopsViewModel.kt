@@ -3,12 +3,10 @@ package com.example.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.repos.GlobbedStopRecord
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,11 +27,9 @@ class SavedStopsViewModel(
     private val _pendingClearAll = MutableStateFlow<GlobbedStopRecord?>(null)
     val pendingClearAll: StateFlow<GlobbedStopRecord?> = _pendingClearAll.asStateFlow()
 
-    private val _navEvents = Channel<SavedNavEvent>(Channel.BUFFERED)
-    val navEvents: Flow<SavedNavEvent> = _navEvents.receiveAsFlow()
-
-    private var navigating = false
-    fun onScreenResumed() { navigating = false }
+    private val navigation = LatchedNavigationEvents<SavedNavEvent>()
+    val navEvents: Flow<SavedNavEvent> = navigation.events
+    fun onScreenResumed() = navigation.onScreenResumed()
 
     fun toggleExpanded(stopId: String) {
         _expandedSavedStops.update { if (stopId in it) it - stopId else it + stopId }
@@ -51,12 +47,9 @@ class SavedStopsViewModel(
         viewModelScope.launch { transitInfo.removeSavedStop(stop) }
     }
 
-    fun onSavedStopSelected(stop: GlobbedStopRecord, combo: Set<TransitFilterOptions>) {
-        if (navigating) return
-        navigating = true
-        viewModelScope.launch {
+    fun onSavedStopSelected(stop: GlobbedStopRecord, combo: Set<TransitFilterOptions>) =
+        navigation.navigateAfter(viewModelScope) {
             transitInfo.selectSavedStop(stop, combo)
-            _navEvents.trySend(SavedNavEvent.NavigateToHome)
+            SavedNavEvent.NavigateToHome
         }
-    }
 }

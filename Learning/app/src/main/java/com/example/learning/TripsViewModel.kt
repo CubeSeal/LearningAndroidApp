@@ -4,15 +4,12 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.repos.StopTimesRecord
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Where the departure list should scroll to, computed by the ViewModel; the composable just applies
@@ -60,26 +57,14 @@ class TripsViewModel(
         .map { index -> index?.let { ScrollTarget(it, -24) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val _navEvents = Channel<TripsNavEvent>(Channel.BUFFERED)
-    val navEvents: Flow<TripsNavEvent> = _navEvents.receiveAsFlow()
+    private val navigation = LatchedNavigationEvents<TripsNavEvent>()
+    val navEvents: Flow<TripsNavEvent> = navigation.events
+    fun onScreenResumed() = navigation.onScreenResumed()
 
-    // See HomeViewModel.navigating — drops the duplicate intent from a single gesture so the screen
-    // pops once. Checked synchronously (before launching) so it wins the race against the second tap.
-    private var navigating = false
-    fun onScreenResumed() { navigating = false }
-
-    fun onBackClicked() {
-        if (navigating) return
-        navigating = true
-        _navEvents.trySend(TripsNavEvent.PopBack)
-    }
+    fun onBackClicked() = navigation.navigate(TripsNavEvent.PopBack)
     // Focus the *globbed* stop (the station) tapped in the trip, then return to Home.
-    fun onStopClicked(globbedStopId: String) {
-        if (navigating) return
-        navigating = true
-        viewModelScope.launch {
-            transitInfo.updateFocusedBusStopByStopId(globbedStopId)
-            _navEvents.trySend(TripsNavEvent.PopBack)
-        }
+    fun onStopClicked(globbedStopId: String) = navigation.navigateAfter(viewModelScope) {
+        transitInfo.updateFocusedBusStopByStopId(globbedStopId)
+        TripsNavEvent.PopBack
     }
 }
