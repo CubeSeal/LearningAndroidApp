@@ -51,10 +51,13 @@ class TripsViewModelTest {
         return TripsViewModel("T1", focusedStopId, date, transitInfo)
     }
 
+    // The query that reads a trip doesn't order its rows, so the world here holds them out of order too.
     @Test
-    fun `stopTimesRecord loads all stops for the trip`() = runTest(rule.dispatcher) {
-        val vm = buildVm()
-        assertEquals(3, vm.stopTimesRecord.value?.size)
+    fun `a trip lists its stops in the order it calls at them`() = runTest(rule.dispatcher) {
+        val shuffled = listOf(stop("S3", 3), stop("S1", 1), stop("S2", 2))
+        val vm = TripsViewModel("T1", "S1", date, buildTransitInfo(FakeStaticGtfsSource(scheduledStopTimes = shuffled)))
+
+        assertEquals(listOf("S1", "S2", "S3"), vm.stopTimesRecord.value?.map { it.stopId })
     }
 
     // A station the train runs straight through isn't one of its stops; one it only sets down at is.
