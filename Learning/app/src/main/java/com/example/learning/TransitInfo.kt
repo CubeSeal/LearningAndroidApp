@@ -2,6 +2,7 @@ package com.example.learning
 
 import android.util.Log
 import androidx.compose.runtime.Immutable
+import com.example.learning.repos.AppForegroundSource
 import com.example.learning.repos.ClockSource
 import com.example.learning.repos.GTFS_GH_OWNER
 import com.example.learning.repos.GTFS_GH_REPO
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -213,6 +215,7 @@ class TransitInfo(
     private val locationRepo: LocationSource,
     private val settingsRepo: SettingsSource,
     private val clock: ClockSource,
+    private val appForeground: AppForegroundSource,
     private val scope: CoroutineScope,
 ) {
     val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
@@ -261,9 +264,8 @@ class TransitInfo(
 
     init {
         // Drive the location provider from the toggle: Balanced gives continuous updates while
-        // following, Off stops them entirely (setMode was previously never called anywhere, so
-        // location updates never actually ran beyond the one-shot requestFreshFix() in refresh()).
-        followLocation
+        // following in the foreground, Off stops them (in the background nobody is looking).
+        combine(followLocation, appForeground.inForeground) { follow, inForeground -> follow && inForeground }
             .onEach { locationRepo.setMode(if (it) LocationMode.Balanced else LocationMode.Off) }
             .launchIn(scope)
 
@@ -289,10 +291,13 @@ class TransitInfo(
     private val realtimeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     // Polled every minute so delays stay current, and on refresh. Not on location updates: while
-    // following they arrive every few seconds, and each fetch downloads both feeds whole.
+    // following they arrive every few seconds, and each fetch downloads both feeds whole. Paused in
+    // the background; coming back fetches at once, since currentMinute replays its latest.
     // The latest feed's trips by trip id, as mergeRealtime looks them up.
     val realtime: StateFlow<Map<String, RealtimeTripInfo>> =
-        merge(currentMinute.map { }, realtimeRequests).mapLatest {
+        appForeground.inForeground.flatMapLatest { inForeground ->
+            if (inForeground) merge(currentMinute.map { }, realtimeRequests) else emptyFlow()
+        }.mapLatest {
             gtfsRealtimeRepository.getRealtimeData().associateBy { it.tripId }
         }.stateIn(
             scope = scope,

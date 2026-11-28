@@ -1,7 +1,9 @@
 package com.example.learning
 
 import app.cash.turbine.test
+import com.example.learning.repos.FakeAppForegroundSource
 import com.example.learning.repos.FakeClockSource
+import com.example.learning.repos.LocationMode
 import com.example.learning.repos.FakeLocationSource
 import com.example.learning.repos.FakeRealtimeSource
 import com.example.learning.repos.FakeSettingsSource
@@ -79,6 +81,7 @@ class HomeViewModelTest {
         val locationRepository: FakeLocationSource,
         val settingsRepository: FakeSettingsSource,
         val clock: FakeClockSource,
+        val appForeground: FakeAppForegroundSource,
     )
 
     private fun TestScope.buildVm(
@@ -94,8 +97,9 @@ class HomeViewModelTest {
         val locationRepo = FakeLocationSource(location)
         val settingsRepo = FakeSettingsSource()
         val clock = FakeClockSource()
+        val appForeground = FakeAppForegroundSource()
 
-        val transitInfo = buildTransitInfo(gtfsStaticRepository, gtfsRealtimeRepository, locationRepo, settingsRepo, clock)
+        val transitInfo = buildTransitInfo(gtfsStaticRepository, gtfsRealtimeRepository, locationRepo, settingsRepo, clock, appForeground)
 
         return TestDependencies(
             HomeViewModel(transitInfo),
@@ -104,6 +108,7 @@ class HomeViewModelTest {
             locationRepo,
             settingsRepo,
             clock,
+            appForeground,
         )
     }
 
@@ -729,6 +734,45 @@ class HomeViewModelTest {
 
         assertEquals(before, fakeRealtimeSource.fetches)
         assertTrue(vm.followLocation.value)
+    }
+
+    // Nobody is looking at departures from the background: GPS and the realtime poll would just drain
+    // battery and data while the process lives.
+    @Test
+    fun `in the background location stops and realtime stops polling`() = runTest(rule.dispatcher) {
+        val (vm, _, fakeRealtimeSource, fakeLocationSource, _, fakeClockSource, appForeground) = buildVm()
+        assertEquals(LocationMode.Balanced, fakeLocationSource.mode.value)
+
+        appForeground.moveToBackground()
+        val fetchesWhenHidden = fakeRealtimeSource.fetches
+        fakeClockSource.advanceMinutes(5)
+
+        assertEquals(LocationMode.Off, fakeLocationSource.mode.value)
+        assertEquals(fetchesWhenHidden, fakeRealtimeSource.fetches)
+        assertTrue(vm.followLocation.value)
+    }
+
+    @Test
+    fun `back in the foreground following resumes and realtime is fetched`() = runTest(rule.dispatcher) {
+        val (_, _, fakeRealtimeSource, fakeLocationSource, _, _, appForeground) = buildVm()
+        appForeground.moveToBackground()
+        val fetchesWhenHidden = fakeRealtimeSource.fetches
+
+        appForeground.moveToForeground()
+
+        assertEquals(LocationMode.Balanced, fakeLocationSource.mode.value)
+        assertEquals(fetchesWhenHidden + 1, fakeRealtimeSource.fetches)
+    }
+
+    @Test
+    fun `coming back to the foreground with following off keeps location off`() = runTest(rule.dispatcher) {
+        val (vm, _, _, fakeLocationSource, _, _, appForeground) = buildVm()
+        vm.toggleFollowLocation()
+        appForeground.moveToBackground()
+
+        appForeground.moveToForeground()
+
+        assertEquals(LocationMode.Off, fakeLocationSource.mode.value)
     }
 
     // Standing still, a pull-to-refresh lands on the same location, so it has to ask for realtime itself.
