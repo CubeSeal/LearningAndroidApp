@@ -74,7 +74,7 @@ then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indi
 
 ### Module layout: where the app stands
 
-**Domain slices done; screens moving in (2026-11-29).** Under `com.example.learning`, one way only
+**Slices hold their ViewModels; the screens in `ui/` haven't moved yet (2026-11-29).** Under `com.example.learning`, one way only
 (each imports only those listed before it; `SliceDependenciesTest` fails otherwise, and on a slice
 directory missing from its list):
 
