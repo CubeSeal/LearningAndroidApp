@@ -1,4 +1,4 @@
-package com.example.learning.ui
+package com.example.learning.filters
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,11 +36,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.learning.designsystem.BackHeader
-import com.example.learning.filters.FilterChipLabel
-import com.example.learning.filters.FilterNavEvent
-import com.example.learning.filters.FilterTabs
-import com.example.learning.filters.FilterViewModel
-import com.example.learning.filters.TransitFilterOptions
 
 /**
  * Route-level FilterPage, driven by its own [FilterViewModel]. The staged selection lives in that
