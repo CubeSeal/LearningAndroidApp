@@ -55,7 +55,8 @@ The dev scripts' own tests: `nu tools/dev/push-checks-test.nu`.
 **Dev environment (Nix).** `flake.nix` provides a dev shell with Android Studio, the Android SDK, JDK 17 (sets `JAVA_HOME`, used by the Gradle CLI), and `kotlin-language-server`; `.envrc` (`use flake`) loads it via direnv. There is **no** `nix flake check` / hermetic build — Android + Gradle need network for dependency resolution, which the nix sandbox forbids.
 
 **Gotchas.** The shell is zsh: an unquoted `$VAR` holding several paths is **not** split into
-words, so pass paths inline or use an array. Don't grep raw Gradle output for "Tests:" to decide
+words. For an edit across files, pipe the list instead of holding it:
+`grep -rlZ PATTERN app/src | xargs -0 sed -i 's/…/…/'`. Don't grep raw Gradle output for "Tests:" to decide
 anything — an up-to-date test task runs nothing and prints nothing; use `--rerun`, or `jj push`,
 which counts the result files. Measured (2026-11-28): JVM suite ~5 s warm (~30 s after a toolchain
 change), the device tests 33–51 s (~63 s after one), a cold first build ~5 min. A loop much slower
@@ -74,33 +75,40 @@ then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indi
 
 ### Module layout: where the app stands
 
-**Slices hold their ViewModels; the screens in `ui/` haven't moved yet (2026-11-29).** Under `com.example.learning`, one way only
-(each imports only those listed before it; `SliceDependenciesTest` fails otherwise, and on a slice
-directory missing from its list):
+**Every screen lives in its slice (2026-11-29).** Under `com.example.learning`, one way only (each
+imports only those listed before it; `SliceDependenciesTest` fails otherwise, on a directory missing
+from its list, and on a root file that isn't wiring):
 
+- `designsystem` — the theme, `WonderHeader`, `BackHeader`, `LoadingScreen`, `EmptyScreen`
 - `navigation` — `LatchedNavigationEvents`, used by every screen's ViewModel
 - `platform` — the device seams (clock + `AGENCY_TIME_ZONE`, location + `LatLon`, foreground, files)
-- `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time
-- `trips` — `TripsStore`, `TripsViewModel`: a trip's stops
-- `stops` — globbed stops, `closestTo`, `PickStopStore`, `PickStopViewModel`
-- `filters` — `TransitFilterOptions`, `applicableFilters`, `FilterSelection` (the committed and pinned filters, one per app), `FilterViewModel`
+- `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS
+  time, `timeLabel`, `ModeRoundel`
+- `trips` — a trip's stops: `TripsStore`, `TripsViewModel`, `TripsScreen`
+- `stops` — globbed stops, `closestTo`; the stop picker (`PickStopStore`, its ViewModel and screen)
+- `filters` — `TransitFilterOptions`, `applicableFilters`, `FilterSelection` (the committed and pinned
+  filters, one per app), `FilterChipLabel`; the filter page (`FilterViewModel`, `FilterScreen`)
 - `realtime` — the feed, its decoding, the merge onto departures
-- `savedstops` — `SavedStopEntry` (the stored form), `SavedStop`, `SavedStopsStore`, `SavedStopsViewModel`
-- `home` — `HomeStore`, `HomeViewModel`: the focused stop's departures
+- `savedstops` — `SavedStopEntry` (the stored form), `SavedStop`; the saved-stops page
+  (`SavedStopsStore`, its ViewModel and screen)
+- `home` — the focused stop's departures: `HomeStore`, `HomeViewModel`, `HOMEScreen`
 - `settings` — `SettingsSource`, the saved-stops JSON format
 - `gtfsdb` — Room, database files, validation and bootstrap, the release download, the static
   repository and its fake: the app's half of the converter contract
 
 The root holds only wiring (2026-11-29): `TransitInfo` (implements each slice's `…Store`),
 `AppViewModelProvider` (with `homeViewModel`/`filterViewModel`, which tests call too), the app and
-startup, `MainActivity`. Every screen is still in `ui/`. **How a ViewModel joins its slice:** it takes
+startup, `MainActivity` (routes and `HomeNavHost`). **How a screen joins its slice:** it takes
 only what its slice or the ones beneath provide (`FilterViewModel` takes `FilterSelection` and a
 flow). Where the implementation needs a slice above (the static DB in `gtfsdb`, `settings`), the
 slice declares the interface and `TransitInfo`, the root's wiring, implements it
-(`savedstops/SavedStopsStore`). Its test moves with it. The state can't simply move down: reading a
-stop or a saved stop needs `StaticGtfsSource`, which lives in `gtfsdb`, the top slice.
+(`savedstops/SavedStopsStore`). The page takes its ViewModel and an `onNavigate(event)` callback, never
+a `NavController` or a route; `HomeNavHost` builds the ViewModel inside the route's `composable { }`
+(so it's scoped to that back-stack entry — the filter page's staging dies on Back) and maps each
+event to a route. Its test moves with it. The state can't simply move down: reading a stop or a
+saved stop needs `StaticGtfsSource`, which lives in `gtfsdb`, the top slice.
 `tools/gtfs-converter/` is the model: a whole program whose only contract with the app is the
-database it produces. New code goes into its slice — never into the root or `ui/`.
+database it produces.
 
 **Saved filter combos are stored by serial name**, so every `TransitFilterOptions` variant pins
 its original `@SerialName`; `SavedStopsFormatTest` fails if a move or rename would lose them.
@@ -108,7 +116,8 @@ its original `@SerialName`; `SavedStopsFormatTest` fails if a move or rename wou
 ### Data flow (single direction)
 
 ```
-Slices (platform, gtfsdb, realtime, settings, …)  →  TransitInfo  →  ViewModels  →  Compose screens (ui/)
+Seams and data (platform, gtfsdb, realtime, settings)  →  TransitInfo (implements each slice's …Store)
+    →  each slice's ViewModel  →  its screen  →  onNavigate  →  HomeNavHost (MainActivity)
 ```
 
 - **`ApplicationRepos`** (`Application.kt`) is the manually-wired DI container, held by `LearningApplication`. There is no DI framework — dependencies are constructed by hand and passed down. `MainActivity` asks for location permission if it isn't already granted, then calls `repos.startup.start(locationGranted)` — on every creation, since `AppStartup` (application-scoped, idempotent) bootstraps only once. Without location the app still runs; the user searches for a stop. The UI shows `LoadingScreen` until `startup.loaded` flips true.
@@ -117,7 +126,8 @@ Slices (platform, gtfsdb, realtime, settings, …)  →  TransitInfo  →  ViewM
 
 ### Navigation
 
-Type-safe Compose Navigation with `@Serializable` route classes defined at the top of `MainActivity.kt` (`Home`, `Trips`, `PickStop`). `HomeNavHost` wires destinations; `NavController.resetTo()` is a helper for tab-style resets.
+Type-safe Compose Navigation with `@Serializable` route classes defined at the top of `MainActivity.kt` (`Home`, `Trips`, `PickStop`, `Filter`, `Saved`). `HomeNavHost` wires destinations and is the only
+code that knows them; `NavController.resetTo()` is a helper for tab-style resets.
 
 ### Static GTFS database (Room)
 
