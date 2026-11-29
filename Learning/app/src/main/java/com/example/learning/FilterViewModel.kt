@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.TransitMode
 import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.navigation.LatchedNavigationEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

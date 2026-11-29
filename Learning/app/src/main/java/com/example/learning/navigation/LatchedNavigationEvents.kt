@@ -1,4 +1,4 @@
-package com.example.learning
+package com.example.learning.navigation
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel

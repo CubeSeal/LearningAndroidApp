@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.departuresFrom
 import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.navigation.LatchedNavigationEvents
 import com.example.learning.realtime.StopTimesRecordWithRealtime
 import com.example.learning.realtime.effectiveDepartureTime
 import com.example.learning.realtime.mergeRealtime

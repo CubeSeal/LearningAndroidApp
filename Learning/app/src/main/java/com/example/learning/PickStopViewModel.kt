@@ -2,6 +2,7 @@ package com.example.learning
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.learning.navigation.LatchedNavigationEvents
 import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
