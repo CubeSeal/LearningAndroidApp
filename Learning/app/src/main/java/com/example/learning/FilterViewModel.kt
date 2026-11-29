@@ -56,7 +56,7 @@ class FilterViewModel(
     val navEvents: Flow<FilterNavEvent> = navigation.events
 
     // Seeded at construction, which is when the screen opens.
-    private val _stagedFilters = MutableStateFlow(transitInfo.selectedFilters.value)
+    private val _stagedFilters = MutableStateFlow(transitInfo.filterSelection.selected.value)
     val stagedFilters: StateFlow<Set<TransitFilterOptions>> = _stagedFilters.asStateFlow()
 
     private val filterOptionsInTabs: StateFlow<Map<FilterTabs, List<TransitFilterOptions>>> =
@@ -93,7 +93,7 @@ class FilterViewModel(
     fun resetStaging() { _stagedFilters.value = emptySet() }
     // Commit the staged selection and return to Home.
     fun applyStaging() {
-        transitInfo.applyFilters(_stagedFilters.value)
+        transitInfo.filterSelection.applyFilters(_stagedFilters.value)
         navigate(FilterNavEvent.PopBack)
     }
     // The FilterPage's back button (discards the staged selection and returns).

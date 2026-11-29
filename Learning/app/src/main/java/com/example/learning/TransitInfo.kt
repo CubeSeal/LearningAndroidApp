@@ -1,10 +1,10 @@
 package com.example.learning
 
 import android.util.Log
-import androidx.compose.foundation.layout.size
 import com.example.learning.departures.ScheduledStopTime
 import com.example.learning.departures.StopSchedule
 import com.example.learning.departures.StopTimesRecord
+import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.applicableFilters
 import com.example.learning.gtfsdb.GTFS_GH_OWNER
@@ -24,10 +24,8 @@ import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -42,7 +40,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -236,36 +233,12 @@ class TransitInfo(
             initialValue = emptyList()
         )
 
-    // Filters applied to the focused stop. Owned here, not in HomeViewModel: staging is per-screen,
-    // but the committed set is shared with the FilterPage's own ViewModel and the saved-stops page.
-    private val _selectedFilters = MutableStateFlow(emptySet<TransitFilterOptions>())
-    val selectedFilters: StateFlow<Set<TransitFilterOptions>> = _selectedFilters.asStateFlow()
-
-    // Promoted from the FilterPage so the Home row keeps showing them after deselection.
-    private val _pinnedFilters = MutableStateFlow(emptySet<TransitFilterOptions>())
-    val pinnedFilters: StateFlow<Set<TransitFilterOptions>> = _pinnedFilters.asStateFlow()
-
-    /** Commit a chosen selection, pinning it so the Home row keeps it visible. */
-    fun applyFilters(selected: Set<TransitFilterOptions>) {
-        _selectedFilters.value = selected
-        _pinnedFilters.update { it + selected }
-    }
-
-    /** A Home row tap. Doesn't pin — the option is already in the row. */
-    fun toggleFilter(option: TransitFilterOptions) {
-        _selectedFilters.update { if (option in it) it - option else it + option }
-    }
-
-    /** Back to "show everything", with the row falling back to its base slice. */
-    fun clearFilters() {
-        _selectedFilters.value = emptySet()
-        _pinnedFilters.value = emptySet()
-    }
+    val filterSelection = FilterSelection()
 
     /** Focus [stop] and apply the saved [combo] (empty = the naked stop, so clear). */
     suspend fun selectSavedStop(stop: GlobbedStopRecord, combo: Set<TransitFilterOptions>) {
         updateFocusedBusStop(stop)
-        if (combo.isEmpty()) clearFilters() else applyFilters(combo)
+        if (combo.isEmpty()) filterSelection.clear() else filterSelection.applyFilters(combo)
     }
 
     // A manual stop pick (search, trip stop tap, or a saved stop via selectSavedStop above). Turns

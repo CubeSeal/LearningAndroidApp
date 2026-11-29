@@ -1,6 +1,5 @@
 package com.example.learning
 
-import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.departuresFrom
@@ -77,13 +76,12 @@ class HomeViewModel(
 
     val availableFiltersForBusStop = transitInfo.filtersForBusStop
     // If empty then we don't filter anything, but if not empty we only include what in the set.
-    val selectedFiltersForBusStop = transitInfo.selectedFilters
+    val selectedFiltersForBusStop = transitInfo.filterSelection.selected
 
     // The Home row shows a base slice of the available filters, plus any "pinned" extras promoted
     // from the FilterPage so they remain visible (and quickly re-toggleable) even after deselection.
-    // A refresh clears the pins, resetting the row to the base slice.
     val rowFilters: StateFlow<List<TransitFilterOptions>> =
-        combine(availableFiltersForBusStop, transitInfo.pinnedFilters) { available, pinned ->
+        combine(availableFiltersForBusStop, transitInfo.filterSelection.pinned) { available, pinned ->
             // Sort before capping, so the row keeps the highest-priority tiers rather than whichever
             // filters happened to be discovered first. Pinned extras are folded in and re-sorted so
             // they slot into place.
@@ -206,12 +204,11 @@ class HomeViewModel(
         }
     }
 
-    // Pull-to-refresh: fresh data → reset the filter row to its base slice with nothing selected.
-    // Startup deliberately doesn't clear — the filters live in TransitInfo, which outlives this
-    // ViewModel, and a saved-stop combo commits them *before* navigating to a freshly-created Home
-    // (resetTo pops the start destination inclusively, so that Home really is a new instance).
+    // Neither a pull-to-refresh nor a new Home clears the selected filters: they live in
+    // FilterSelection, which outlives this ViewModel, and a saved-stop combo commits them *before*
+    // navigating to a freshly-created Home (resetTo pops the start destination inclusively, so that
+    // Home really is a new instance).
     fun refresh() {
-//        transitInfo.clearFilters()
         load()
     }
 
@@ -233,11 +230,11 @@ class HomeViewModel(
     }
 
     fun toggleFilterForBusStops(busStopFilterOptions: TransitFilterOptions) =
-        transitInfo.toggleFilter(busStopFilterOptions)
+        transitInfo.filterSelection.toggle(busStopFilterOptions)
 
     // Reset filtering back to "show everything": clear the active selection and any pinned extras so
     // the row falls back to its base slice.
-    fun clearFilters() = transitInfo.clearFilters()
+    fun clearFilters() = transitInfo.filterSelection.clear()
 
     fun onFilterRowButtonClicked() = when (filterRowButton.value) {
         FilterRowButton.OpenFilters -> onOpenFilters()
