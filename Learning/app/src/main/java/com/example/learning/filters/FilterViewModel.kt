@@ -1,10 +1,8 @@
-package com.example.learning
+package com.example.learning.filters
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.TransitMode
-import com.example.learning.filters.FilterSelection
-import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.navigation.LatchedNavigationEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
