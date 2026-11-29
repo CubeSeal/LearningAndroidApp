@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.navigation.LatchedNavigationEvents
 import com.example.learning.stops.GlobbedStopRecord
+import com.example.learning.stops.PickStopStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,13 +21,13 @@ sealed interface PickStopNavEvent {
 }
 
 class PickStopViewModel(
-    private val transitInfo: TransitInfo
+    private val store: PickStopStore,
 ) : ViewModel() {
-    val closestBusStops = transitInfo.closestBusStops
+    val closestBusStops = store.closestBusStops
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query
     val filteredBusStops: StateFlow<List<GlobbedStopRecord>> = _query
-        .map { query -> if (query.isBlank()) emptyList() else transitInfo.searchStops(query) }
+        .map { query -> if (query.isBlank()) emptyList() else store.searchStops(query) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -47,14 +48,14 @@ class PickStopViewModel(
         val query = _query.value
         if (query.isBlank()) return
         viewModelScope.launch {
-            transitInfo.searchStops(query).firstOrNull()?.let { onStopSelected(it) }
+            store.searchStops(query).firstOrNull()?.let { onStopSelected(it) }
         }
     }
 
     fun onStopSelected(stop: GlobbedStopRecord) {
         _searchExpanded.value = false
         navigation.navigateAfter(viewModelScope) {
-            transitInfo.updateFocusedBusStop(stop)
+            store.updateFocusedBusStop(stop)
             PickStopNavEvent.PopBack
         }
     }

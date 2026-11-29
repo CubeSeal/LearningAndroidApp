@@ -22,6 +22,7 @@ import com.example.learning.savedstops.SavedStop
 import com.example.learning.savedstops.SavedStopsStore
 import com.example.learning.settings.SettingsSource
 import com.example.learning.stops.GlobbedStopRecord
+import com.example.learning.stops.PickStopStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -54,7 +55,7 @@ class TransitInfo(
     private val clock: ClockSource,
     private val appForeground: AppForegroundSource,
     private val scope: CoroutineScope,
-) : SavedStopsStore {
+) : SavedStopsStore, PickStopStore {
     val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
         .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now(AGENCY_TIME_ZONE).truncatedTo(ChronoUnit.MINUTES))
 
@@ -79,7 +80,7 @@ class TransitInfo(
         )
 
     // Derived state - automatically updates when location or allBusStops change
-    val closestBusStops: StateFlow<List<GlobbedStopRecord>> = combine(locationRepo.currentLocation, databaseVersion) { loc, _ -> loc }.map { loc ->
+    override val closestBusStops: StateFlow<List<GlobbedStopRecord>> = combine(locationRepo.currentLocation, databaseVersion) { loc, _ -> loc }.map { loc ->
         Log.d("TransitInfo", "Updating closest info with $loc.")
         loc?.let { gtfsStaticRepository.getNClosestStops(it, 10) } ?: emptyList()
     }.stateIn(
@@ -243,7 +244,7 @@ class TransitInfo(
 
     // A manual stop pick (search, trip stop tap, or a saved stop via selectSavedStop above). Turns
     // off follow-my-location so this choice isn't overwritten by the next location update.
-    suspend fun updateFocusedBusStop(globbedBusStopRecord: GlobbedStopRecord) {
+    override suspend fun updateFocusedBusStop(globbedBusStopRecord: GlobbedStopRecord) {
         settingsRepo.setFollowLocation(false)
         settingsRepo.setHomeStopId(globbedBusStopRecord.globbedStopId)
         Log.d("TransitInfo", "Setting home bus stop to ${globbedBusStopRecord.globbedStopId}")
@@ -262,7 +263,7 @@ class TransitInfo(
         realtimeRequests.emit(Unit)
     }
 
-    suspend fun searchStops(globbedStopName: String): List<GlobbedStopRecord> {
+    override suspend fun searchStops(globbedStopName: String): List<GlobbedStopRecord> {
         return gtfsStaticRepository.getGlobbedStopsByName(globbedStopName)
     }
 
