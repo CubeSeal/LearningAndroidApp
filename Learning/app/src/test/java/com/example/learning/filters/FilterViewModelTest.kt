@@ -1,7 +1,6 @@
 package com.example.learning.filters
 
 import app.cash.turbine.test
-import com.example.learning.HomeViewModel
 import com.example.learning.MainDispatcherRule
 import com.example.learning.buildTransitInfo
 import com.example.learning.departures.ScheduledStopTime
@@ -9,6 +8,7 @@ import com.example.learning.departures.ServiceCalendar
 import com.example.learning.departures.TransitMode
 import com.example.learning.filterViewModel
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.homeViewModel
 import com.example.learning.platform.FakeLocationSource
 import com.example.learning.platform.LatLon
 import com.example.learning.realtime.FakeRealtimeSource
@@ -128,7 +128,7 @@ class FilterViewModelTest {
     @Test
     fun `staged selection seeds from the committed filters`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         homeViewModel.toggleFilterForBusStops(busRoute370)
 
         val vm = filterViewModel(transitInfo)
@@ -139,7 +139,7 @@ class FilterViewModelTest {
     @Test
     fun `tapping a chip on the filter page selects and deselects it without applying it`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val vm = filterViewModel(transitInfo)
 
         vm.toggleStaged(busRoute370)
@@ -153,7 +153,7 @@ class FilterViewModelTest {
     @Test
     fun `applying the filter page's selection uses it on Home and goes back`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val vm = filterViewModel(transitInfo)
 
         vm.navEvents.test {
@@ -172,7 +172,7 @@ class FilterViewModelTest {
     @Test
     fun `applied filters are pinned into the Home row`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val vm = filterViewModel(transitInfo)
         assertFalse(uptown in homeViewModel.rowFilters.value)
 
@@ -186,7 +186,7 @@ class FilterViewModelTest {
     @Test
     fun `resetting filters on Home drops the pinned ones from its row`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val vm = filterViewModel(transitInfo)
 
         vm.toggleStaged(uptown)
@@ -199,7 +199,7 @@ class FilterViewModelTest {
     @Test
     fun `resetting the filter page clears its selection but leaves Home's until applied`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         homeViewModel.toggleFilterForBusStops(busRoute370)
         val vm = filterViewModel(transitInfo)
 
@@ -215,7 +215,7 @@ class FilterViewModelTest {
     @Test
     fun `going back from the filter page discards its selection`() = runTest(rule.dispatcher) {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val vm = filterViewModel(transitInfo)
 
         vm.navEvents.test {

@@ -7,6 +7,7 @@ import com.example.learning.buildTransitInfo
 import com.example.learning.departures.TransitMode
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.homeViewModel
 import com.example.learning.platform.FakeLocationSource
 import com.example.learning.platform.LatLon
 import com.example.learning.realtime.FakeRealtimeSource
@@ -82,7 +83,7 @@ class SavedStopsViewModelTest {
             gtfsStaticRepository = FakeStaticGtfsSource(globbedStops = listOf(stop)),
             settingsRepo = settingsRepo,
         )
-        return TestVmPair(SavedStopsViewModel(transitInfo), HomeViewModel(transitInfo), settingsRepo)
+        return TestVmPair(SavedStopsViewModel(transitInfo), homeViewModel(transitInfo), settingsRepo)
     }
 
     @Test

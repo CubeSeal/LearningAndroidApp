@@ -16,7 +16,7 @@ object AppViewModelProvider {
 
         initializer {
             val app = (this[APPLICATION_KEY] as LearningApplication)
-            HomeViewModel(app.repos.transitInfo)
+            homeViewModel(app.repos.transitInfo)
         }
         initializer {
             val app = (this[APPLICATION_KEY] as LearningApplication)
@@ -42,3 +42,5 @@ object AppViewModelProvider {
 // the same way.
 fun filterViewModel(transitInfo: TransitInfo) =
     FilterViewModel(transitInfo.filterSelection, transitInfo.filtersForBusStop)
+
+fun homeViewModel(transitInfo: TransitInfo) = HomeViewModel(transitInfo, transitInfo.filterSelection)

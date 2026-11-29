@@ -3,7 +3,9 @@ package com.example.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.departuresFrom
+import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.home.HomeStore
 import com.example.learning.navigation.LatchedNavigationEvents
 import com.example.learning.realtime.StopTimesRecordWithRealtime
 import com.example.learning.realtime.effectiveDepartureTime
@@ -71,18 +73,19 @@ val StopTimesRecordWithRealtime.timeDisplay: DepartureTimeDisplay
     }
 
 class HomeViewModel(
-    private val transitInfo: TransitInfo
+    private val store: HomeStore,
+    private val filterSelection: FilterSelection,
 ) : ViewModel() {
-    val focusedBusStop = transitInfo.focusedBusStop
+    val focusedBusStop = store.focusedBusStop
 
-    val availableFiltersForBusStop = transitInfo.filtersForBusStop
+    val availableFiltersForBusStop = store.filtersForBusStop
     // If empty then we don't filter anything, but if not empty we only include what in the set.
-    val selectedFiltersForBusStop = transitInfo.filterSelection.selected
+    val selectedFiltersForBusStop = filterSelection.selected
 
     // The Home row shows a base slice of the available filters, plus any "pinned" extras promoted
     // from the FilterPage so they remain visible (and quickly re-toggleable) even after deselection.
     val rowFilters: StateFlow<List<TransitFilterOptions>> =
-        combine(availableFiltersForBusStop, transitInfo.filterSelection.pinned) { available, pinned ->
+        combine(availableFiltersForBusStop, filterSelection.pinned) { available, pinned ->
             // Sort before capping, so the row keeps the highest-priority tiers rather than whichever
             // filters happened to be discovered first. Pinned extras are folded in and re-sorted so
             // they slot into place.
@@ -112,8 +115,8 @@ class HomeViewModel(
     // selected: only the matching rows, pulled from the inverted index (a row can match more than one
     // selected filter, so dedup) — so a rare route's departures days out cost no more than the next few.
     private val candidateRows = combine(
-        transitInfo.schedule,
-        transitInfo.filterIndex,
+        store.schedule,
+        store.filterIndex,
         selectedFiltersForBusStop,
     ) { schedule, filterIndex, selectedFilters ->
         val rows =
@@ -123,15 +126,15 @@ class HomeViewModel(
     }
 
     // Distinct from an empty list: a loaded stop can have no departures left.
-    val loadingDepartures: StateFlow<Boolean> = transitInfo.schedule
+    val loadingDepartures: StateFlow<Boolean> = store.schedule
         .map { it == null }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     // Eagerly, not WhileSubscribed: onScrolledTo reads the current page off .value.
     val associatedStopTimes = combine(
         candidateRows,
-        transitInfo.currentMinute,
-        transitInfo.realtime,
+        store.currentMinute,
+        store.realtime,
         pageSize,
     ) { schedule, currentMinute, realtime, pageSize ->
         if (schedule == null) return@combine emptyList()
@@ -167,11 +170,11 @@ class HomeViewModel(
     fun onScreenResumed() = navigation.onScreenResumed()
     private fun navigate(event: HomeNavEvent) = navigation.navigate(event)
 
-    // Whether the focused stop keeps following the user's current location. Owned by TransitInfo
+    // Whether the focused stop keeps following the user's current location. Owned by the store
     // (survives independently of which screen is on the stack); this just re-exposes it.
-    val followLocation: StateFlow<Boolean> = transitInfo.followLocation
+    val followLocation: StateFlow<Boolean> = store.followLocation
 
-    val today: StateFlow<LocalDate> = transitInfo.today
+    val today: StateFlow<LocalDate> = store.today
 
     init {
         load()
@@ -188,18 +191,18 @@ class HomeViewModel(
             .launchIn(viewModelScope)
     }
 
-    // Turning follow-location ON re-fetches a fresh fix (see TransitInfo.setFollowLocation), so the
+    // Turning follow-location ON re-fetches a fresh fix (see the store's setFollowLocation), so the
     // location button loads while that's in flight: following is a choice of stop, not a refresh of
     // the list. Turning it off is instant (no location fetch).
     fun toggleFollowLocation() = viewModelScope.launch {
-        val enabling = !transitInfo.followLocation.value
+        val enabling = !store.followLocation.value
         if (!enabling) {
-            transitInfo.setFollowLocation(false)
+            store.setFollowLocation(false)
             return@launch
         }
         _locating.update { true }
         try {
-            transitInfo.setFollowLocation(true)
+            store.setFollowLocation(true)
         } finally {
             _locating.update { false }
         }
@@ -216,7 +219,7 @@ class HomeViewModel(
     private fun load() = viewModelScope.launch {
         _isRefreshing.update { true }
         try {
-            transitInfo.refresh()
+            store.refresh()
         } finally {
             _isRefreshing.update { false }
         }
@@ -225,17 +228,17 @@ class HomeViewModel(
     // Save the stop along with whatever filters are currently active (an empty set saves it "naked").
     fun addSavedStop(globbedBusStopRecord: GlobbedStopRecord) = viewModelScope.launch {
         val filters = selectedFiltersForBusStop.value
-        transitInfo.saveStop(globbedBusStopRecord, filters)
+        store.saveStop(globbedBusStopRecord, filters)
         val suffix = if (filters.isEmpty()) "" else " with filters"
         _snackbarMessages.trySend("Saved ${globbedBusStopRecord.globbedStopName}$suffix")
     }
 
     fun toggleFilterForBusStops(busStopFilterOptions: TransitFilterOptions) =
-        transitInfo.filterSelection.toggle(busStopFilterOptions)
+        filterSelection.toggle(busStopFilterOptions)
 
     // Reset filtering back to "show everything": clear the active selection and any pinned extras so
     // the row falls back to its base slice.
-    fun clearFilters() = transitInfo.filterSelection.clear()
+    fun clearFilters() = filterSelection.clear()
 
     fun onFilterRowButtonClicked() = when (filterRowButton.value) {
         FilterRowButton.OpenFilters -> onOpenFilters()

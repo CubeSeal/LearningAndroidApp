@@ -8,6 +8,7 @@ import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.applicableFilters
 import com.example.learning.gtfsdb.GTFS_GH_OWNER
+import com.example.learning.home.HomeStore
 import com.example.learning.gtfsdb.GTFS_GH_REPO
 import com.example.learning.gtfsdb.StaticGtfsSource
 import com.example.learning.gtfsdb.syncKeepingCurrentOnFailure
@@ -56,8 +57,8 @@ class TransitInfo(
     private val clock: ClockSource,
     private val appForeground: AppForegroundSource,
     private val scope: CoroutineScope,
-) : SavedStopsStore, PickStopStore, TripsStore {
-    val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
+) : HomeStore, SavedStopsStore, PickStopStore, TripsStore {
+    override val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
         .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now(AGENCY_TIME_ZONE).truncatedTo(ChronoUnit.MINUTES))
 
     // The day times are labelled against ("Tomorrow 1:30 AM"); moves on at midnight with the clock.
@@ -69,7 +70,7 @@ class TransitInfo(
     // re-reads it even when nothing else (the stop, the location) has changed.
     private val databaseVersion = gtfsStaticRepository.databaseVersion
 
-    val focusedBusStop = combine(settingsRepo.homeStopId.filterNotNull(), databaseVersion) { id, _ -> id }
+    override val focusedBusStop = combine(settingsRepo.homeStopId.filterNotNull(), databaseVersion) { id, _ -> id }
         .transformLatest {
             val value = gtfsStaticRepository.getGlobbedStopById(it)
             Log.d("TransitInfo", "Settings focused bus stop to ${value?.globbedStopId} (${value?.stopRecords?.size} stops)")
@@ -93,10 +94,10 @@ class TransitInfo(
     // Whether the focused stop should keep following the user's current location. Defaults to true;
     // turned off by any manual stop pick (see updateFocusedBusStop) so the user's choice isn't
     // silently overwritten by the next location update.
-    val followLocation: StateFlow<Boolean> = settingsRepo.followLocation
+    override val followLocation: StateFlow<Boolean> = settingsRepo.followLocation
         .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = true)
 
-    suspend fun setFollowLocation(enabled: Boolean) {
+    override suspend fun setFollowLocation(enabled: Boolean) {
         settingsRepo.setFollowLocation(enabled)
         if (enabled) locationRepo.requestFreshFix() // re-snap immediately, don't wait for the poll
     }
@@ -133,7 +134,7 @@ class TransitInfo(
     // following they arrive every few seconds, and each fetch downloads both feeds whole. Paused in
     // the background; coming back fetches at once, since currentMinute replays its latest.
     // The latest feed's trips by trip id, as mergeRealtime looks them up.
-    val realtime: StateFlow<Map<String, RealtimeTripInfo>> =
+    override val realtime: StateFlow<Map<String, RealtimeTripInfo>> =
         appForeground.inForeground.flatMapLatest { inForeground ->
             if (inForeground) merge(currentMinute.map { }, realtimeRequests) else emptyFlow()
         }.mapLatest {
@@ -153,7 +154,7 @@ class TransitInfo(
     // so neither offers a chip.
     // Keyed on the version as well as the stop: an unchanged stop is an equal record, so the
     // focusedBusStop StateFlow won't re-emit it after a swap.
-    val schedule: StateFlow<StopSchedule?> = combine(focusedBusStop.filterNotNull(), databaseVersion) { stop, _ -> stop }
+    override val schedule: StateFlow<StopSchedule?> = combine(focusedBusStop.filterNotNull(), databaseVersion) { stop, _ -> stop }
         .flatMapLatest { stop ->
             flow {
                 emit(null)
@@ -169,7 +170,7 @@ class TransitInfo(
 
     // Built from the whole timetable rather than any page of departures, so every route the stop
     // serves is offered however far out its next run is.
-    val filtersForBusStop = schedule
+    override val filtersForBusStop = schedule
         .filterNotNull()
         .map { it.stopTimes }
         .filter { it.isNotEmpty() }
@@ -209,7 +210,7 @@ class TransitInfo(
     // Inverted index: filter option -> its matching timetable rows. Built once per stop (O(4n)) so a
     // selected filter can stitch just its rows instead of the whole timetable. Consumed by
     // HomeViewModel's filtering.
-    val filterIndex: StateFlow<Map<TransitFilterOptions, List<ScheduledStopTime>>> =
+    override val filterIndex: StateFlow<Map<TransitFilterOptions, List<ScheduledStopTime>>> =
         schedule.map { schedule ->
             buildMap<TransitFilterOptions, MutableList<ScheduledStopTime>> {
                 for (row in schedule?.stopTimes.orEmpty())
@@ -256,7 +257,7 @@ class TransitInfo(
     }
 
     // A failed sync mustn't escape: it would crash the ViewModel scope that launched the refresh.
-    suspend fun refresh() {
+    override suspend fun refresh() {
         syncKeepingCurrentOnFailure {
             gtfsStaticRepository.syncGtfsDatabase(ghOwner = GTFS_GH_OWNER, ghRepo = GTFS_GH_REPO)
         }
@@ -278,8 +279,7 @@ class TransitInfo(
             .sortedBy { it.sequence }
     }
 
-    /** Save [stop]; if [filters] is non-empty, also save it as a filter combo under that stop. */
-    suspend fun saveStop(stop: GlobbedStopRecord, filters: Set<TransitFilterOptions>) {
+    override suspend fun saveStop(stop: GlobbedStopRecord, filters: Set<TransitFilterOptions>) {
         if (filters.isEmpty()) settingsRepo.addSavedStop(stop.globbedStopId)
         else settingsRepo.addSavedCombo(stop.globbedStopId, filters.toList())
     }

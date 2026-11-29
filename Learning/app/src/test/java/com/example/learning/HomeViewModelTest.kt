@@ -104,7 +104,7 @@ class HomeViewModelTest {
         val transitInfo = buildTransitInfo(gtfsStaticRepository, gtfsRealtimeRepository, locationRepo, settingsRepo, clock, appForeground)
 
         return TestDependencies(
-            HomeViewModel(transitInfo),
+            homeViewModel(transitInfo),
             gtfsStaticRepository,
             gtfsRealtimeRepository,
             locationRepo,
@@ -287,7 +287,7 @@ class HomeViewModelTest {
         val transitInfo = buildTransitInfo(
             gtfsStaticRepository = FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar),
         )
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val savedStopsViewModel = SavedStopsViewModel(transitInfo)
 
         savedStopsViewModel.onSavedStopSelected(stop, setOf(filter100))
@@ -311,7 +311,7 @@ class HomeViewModelTest {
 
         savedStopsViewModel.onSavedStopSelected(stop, setOf(filter100))
 
-        val recreatedHome = HomeViewModel(transitInfo)
+        val recreatedHome = homeViewModel(transitInfo)
         assertEquals(setOf(filter100), recreatedHome.selectedFiltersForBusStop.value)
     }
 
@@ -439,7 +439,7 @@ class HomeViewModelTest {
             gtfsStaticRepository = FakeStaticGtfsSource(listOf(stop, stop2), standardDepartures, calendar),
             locationRepo = FakeLocationSource(stop2Loc),
         )
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val savedStopsViewModel = SavedStopsViewModel(transitInfo)
 
         // Toggle off and then select G1.
@@ -457,7 +457,7 @@ class HomeViewModelTest {
         val transitInfo = buildTransitInfo(
             gtfsStaticRepository = FakeStaticGtfsSource(listOf(stop, stop2), standardDepartures, calendar),
         )
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val savedStopsViewModel = SavedStopsViewModel(transitInfo)
 
         assertEquals("G1", homeViewModel.focusedBusStop.value?.globbedStopId)
@@ -532,7 +532,7 @@ class HomeViewModelTest {
             locationRepo = FakeLocationSource(stop2Loc),
         )
 
-        val homeViewModel = HomeViewModel(transitInfo)
+        val homeViewModel = homeViewModel(transitInfo)
         val savedStopsViewModel = SavedStopsViewModel(transitInfo)
 
         assertTrue(homeViewModel.followLocation.value)
