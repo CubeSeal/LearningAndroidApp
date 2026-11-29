@@ -32,8 +32,12 @@ class TripsViewModel(
     private val store: TripsStore,
 ) : ViewModel() {
     // Null until the trip loads, so a trip with no stops reads as empty rather than still loading.
+    // The query leaves rows unordered and includes stations the train runs straight through (no
+    // pickup, no drop-off), so keep only the stops it calls at and put them in sequence order.
     val stopTimesRecord: StateFlow<List<StopTimesRecord>?> = flow {
         val result = store.getByTrip(tripId, date)
+            .filter { it.pickupAllowed || it.dropOffAllowed }
+            .sortedBy { it.sequence }
         emit(result)
         Log.d("VM", result.toString())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)

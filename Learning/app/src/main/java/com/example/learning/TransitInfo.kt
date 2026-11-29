@@ -236,13 +236,8 @@ class TransitInfo(
 
     val getGlobbedStopById = gtfsStaticRepository::getGlobbedStopById
 
-    // The stops a trip actually makes, in the order it calls at them (the query leaves rows unordered):
-    // a station it runs straight through (no pickup, no drop-off) isn't one of them.
-    override suspend fun getByTrip(tripId: String, date: LocalDate): List<StopTimesRecord> {
-        return gtfsStaticRepository.getStopTimesByTripId(tripId, date)
-            .filter { it.pickupAllowed || it.dropOffAllowed }
-            .sortedBy { it.sequence }
-    }
+    override suspend fun getByTrip(tripId: String, date: LocalDate): List<StopTimesRecord> =
+        gtfsStaticRepository.getStopTimesByTripId(tripId, date)
 
     override suspend fun saveStop(stop: GlobbedStopRecord, filters: Set<TransitFilterOptions>) {
         if (filters.isEmpty()) settingsRepo.addSavedStop(stop.globbedStopId)

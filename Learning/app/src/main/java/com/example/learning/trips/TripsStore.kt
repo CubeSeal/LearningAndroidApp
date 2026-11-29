@@ -12,7 +12,7 @@ interface TripsStore {
     // The day times are labelled against ("Tomorrow 1:30 AM").
     val today: StateFlow<LocalDate>
 
-    /** The stops [tripId] makes on its service day [date], in the order it calls at them. */
+    /** The timetable stop-time rows for [tripId] on its service day [date] (unordered, unfiltered). */
     suspend fun getByTrip(tripId: String, date: LocalDate): List<StopTimesRecord>
 
     /** Focus the stop with [stopId], as a manual pick. */
