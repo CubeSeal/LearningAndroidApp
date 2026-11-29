@@ -8,10 +8,7 @@ import com.example.learning.departures.StopTimesRecord
 import com.example.learning.departures.TransitMode
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
 import com.example.learning.platform.FakeClockSource
-import com.example.learning.platform.FakeLocationSource
 import com.example.learning.platform.LatLon
-import com.example.learning.realtime.FakeRealtimeSource
-import com.example.learning.settings.FakeSettingsSource
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

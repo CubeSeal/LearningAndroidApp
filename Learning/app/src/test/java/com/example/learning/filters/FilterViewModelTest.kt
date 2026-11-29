@@ -25,7 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 class FilterViewModelTest {

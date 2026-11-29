@@ -2,7 +2,6 @@ package com.example.learning.gtfsdb
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
