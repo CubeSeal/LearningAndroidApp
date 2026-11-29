@@ -1,8 +1,8 @@
-# CLAUDE.md
+# AGENTS.md
 
 Project-specific guidance for this repository. The author's general rules — how to work, jj, vertical
-module layout, TDD, what a test specifies, code style — live in `../CLAUDE.md` (the Programming
-directory), which Claude Code loads alongside this file. This file says how they apply here.
+module layout, TDD, what a test specifies, code style — live in `../AGENTS.md` (the Programming
+directory), which loads alongside this file when working from `Programming/`. This file says how they apply here.
 
 ## Overview
 
@@ -18,15 +18,16 @@ The repo has two independent Gradle projects:
   inside the dev shell (direnv, or `nix develop --command jj push …`) so Gradle finds its JDK. It
   refuses undescribed or empty commits, a working copy with changes, a bookmark the tests wouldn't
   cover, an unused import (ktlint), and a JVM test run that failed or ran nothing; then it runs `jj git push`. With no
-  bookmarks it pushes those at `@-`. Raw `jj git push` asks for permission (`.claude/settings.json`).
+  bookmarks it pushes those at `@-`. Raw `jj git push` asks for permission (`.agents/hooks.json`).
   It runs the JVM tests only: a change to Room or Android code also needs the device tests first.
 - **Push finished, tested changes unprompted**, moving the working bookmark and `main` to `@-`
   (fast-forward only — check `main@origin` is an ancestor; never force-push `main`).
 - **After cloning, set the alias once.** jj never reads aliases from files inside a repo, so it
   lives in the repo-level config outside it:
   `jj config set --repo aliases.push '["util", "exec", "--", "bash", "-c", "exec nu \"$JJ_WORKSPACE_ROOT/tools/dev/jj-push.nu\" \"$@\"", "jj-push"]'`
-- **For a problem worth a root-cause analysis, spin off the `deming` agent**
-  (`.claude/agents/deming.md`) with the facts — what happened, measurements, what was tried.
+- **For a problem worth a root-cause analysis, use the `deming` skill**
+  (`.agents/skills/deming/SKILL.md`), spinning it off as a read-only subagent when supported, with the
+  facts — what happened, measurements, what was tried.
 
 ## Commands
 
@@ -56,7 +57,7 @@ The dev scripts' own tests: `nu tools/dev/push-checks-test.nu`.
 
 **Gotchas.** The shell is zsh: an unquoted `$VAR` holding several paths is **not** split into
 words, so pipe a file list (`grep -rlZ … | xargs -0 …`) rather than holding it. `sed` is denied
-(see `../CLAUDE.md`); unused imports go with `ktlint --format` (`jj push` refuses them). Don't grep raw Gradle output for "Tests:" to decide
+(see `../AGENTS.md`); unused imports go with `ktlint --format` (`jj push` refuses them). Don't grep raw Gradle output for "Tests:" to decide
 anything — an up-to-date test task runs nothing and prints nothing; use `--rerun`, or `jj push`,
 which counts the result files. Measured (2026-11-28): JVM suite ~5 s warm (~30 s after a toolchain
 change), the device tests 33–51 s (~63 s after one), a cold first build ~5 min. A loop much slower
@@ -145,7 +146,7 @@ code that knows them; `NavController.resetTo()` is a helper for tab-style resets
 ## Testing here
 
 The general rules (TDD loop, what a test specifies, seams and fakes, humble objects) are in
-`../CLAUDE.md`. This is how they apply to this codebase.
+`../AGENTS.md`. This is how they apply to this codebase.
 
 ### Seams, fakes and device tests
 

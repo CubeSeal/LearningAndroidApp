@@ -1,0 +1,16 @@
+{
+  "gate-jj-git-push": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nu --stdin ./hooks/gate-jj-git-push.nu",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
