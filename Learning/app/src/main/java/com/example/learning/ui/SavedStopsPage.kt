@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -43,12 +44,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.example.learning.AppViewModelProvider
-import com.example.learning.Home
 import com.example.learning.filters.FilterChipLabel
 import com.example.learning.filters.TransitFilterOptions
-import com.example.learning.resetTo
 import com.example.learning.savedstops.SavedNavEvent
 import com.example.learning.savedstops.SavedStop
 import com.example.learning.savedstops.SavedStopsViewModel
@@ -56,19 +53,18 @@ import com.example.learning.stops.GlobbedStopRecord
 
 @Composable
 fun SavedStopsScreen(
-    navController: NavController,
-    viewModel: SavedStopsViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    viewModel: SavedStopsViewModel,
+    onNavigate: (SavedNavEvent) -> Unit,
 ) {
     val savedStops by viewModel.savedStops.collectAsStateWithLifecycle()
     val expandedSavedStops by viewModel.expandedSavedStops.collectAsStateWithLifecycle()
     val pendingClearAll by viewModel.pendingClearAll.collectAsStateWithLifecycle()
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
 
     LaunchedEffect(Unit) {
-        viewModel.navEvents.collect { event ->
-            if (event is SavedNavEvent.NavigateToHome) navController.resetTo(Home)
-        }
+        viewModel.navEvents.collect { currentOnNavigate(it) }
     }
 
     Column(

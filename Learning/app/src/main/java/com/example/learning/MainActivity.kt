@@ -48,6 +48,7 @@ import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
 import com.example.learning.filters.FilterNavEvent
 import com.example.learning.filters.FilterScreen
+import com.example.learning.savedstops.SavedNavEvent
 import com.example.learning.stops.PickStopNavEvent
 import com.example.learning.stops.PickStopScreen
 import com.example.learning.trips.TripsNavEvent
@@ -180,7 +181,13 @@ fun HomeNavHost(
         composable<Saved>(
             enterTransition = { fadeIn(tween(blinkDuration)) },
             exitTransition = { fadeOut(tween(blinkDuration)) },
-        ) { SavedStopsScreen(navController) }
+        ) {
+            SavedStopsScreen(viewModel(factory = AppViewModelProvider.Factory)) { event ->
+                when (event) {
+                    SavedNavEvent.NavigateToHome -> navController.resetTo(Home)
+                }
+            }
+        }
 
         composable<Trips>(
             enterTransition = {
