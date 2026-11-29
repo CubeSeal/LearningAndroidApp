@@ -5,11 +5,9 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
@@ -61,9 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -78,8 +73,9 @@ import com.example.learning.Filter
 import com.example.learning.LoadingScreen
 import com.example.learning.PickStop
 import com.example.learning.Trips
-import com.example.learning.departures.TransitMode
+import com.example.learning.departures.ModeRoundel
 import com.example.learning.departures.timeLabel
+import com.example.learning.filters.FilterChipLabel
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.shortStandName
 import com.example.learning.home.DepartureTimeDisplay
@@ -454,44 +450,4 @@ private fun ScheduledTimeText(text: String, color: Color, superseded: Boolean) {
         ),
         color = color,
     )
-}
-
-/**
- * A Transport for NSW mode "roundel": a solid, brand-coloured circle bearing the mode's letter
- * (orange "T" for trains, blue "B" for buses), so the departure's mode reads at a glance.
- */
-@Composable
-internal fun ModeRoundel(mode: TransitMode) {
-    val (color, letter, description) = when (mode) {
-        TransitMode.TRAIN -> Triple(Color(0xFFF6891F), "T", "Train")   // Sydney Trains orange
-        TransitMode.BUS -> Triple(Color(0xFF00B5EF), "B", "Bus")       // TfNSW bus blue
-        TransitMode.OTHER -> Triple(Color(0xFF6D6E71), "", "Other transport")
-    }
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .background(color, CircleShape)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = letter,
-            color = Color.White,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-/**
- * The label content of a filter chip — a mode roundel for transport modes, otherwise the option's
- * text. Shared by the Home filter row, the FilterPage, and the saved-stop combos so all three render
- * filters identically.
- */
-@Composable
-internal fun FilterChipLabel(option: TransitFilterOptions) {
-    when (option) {
-        is TransitFilterOptions.TransportMode -> ModeRoundel(option.mode)
-        else -> Text(option.filterLabel)
-    }
 }
