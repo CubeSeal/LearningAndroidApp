@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.StopTimesRecord
+import com.example.learning.trips.TripsStore
 import com.example.learning.navigation.LatchedNavigationEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,16 +30,16 @@ class TripsViewModel(
     val tripId: String,
     val stopId: String,
     val date: LocalDate,
-    private val transitInfo: TransitInfo,
+    private val store: TripsStore,
 ) : ViewModel() {
     // Null until the trip loads, so a trip with no stops reads as empty rather than still loading.
     val stopTimesRecord: StateFlow<List<StopTimesRecord>?> = flow {
-        val result = transitInfo.getByTrip(tripId, date)
+        val result = store.getByTrip(tripId, date)
         emit(result)
         Log.d("VM", result.toString())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val today: StateFlow<LocalDate> = transitInfo.today
+    val today: StateFlow<LocalDate> = store.today
 
     // The static header (route names), taken off the trip's first stop. Null until the trip loads.
     val tripHeader: StateFlow<TripHeader?> = stopTimesRecord
@@ -65,7 +66,7 @@ class TripsViewModel(
     fun onBackClicked() = navigation.navigate(TripsNavEvent.PopBack)
     // Focus the *globbed* stop (the station) tapped in the trip, then return to Home.
     fun onStopClicked(globbedStopId: String) = navigation.navigateAfter(viewModelScope) {
-        transitInfo.updateFocusedBusStopByStopId(globbedStopId)
+        store.updateFocusedBusStopByStopId(globbedStopId)
         TripsNavEvent.PopBack
     }
 }

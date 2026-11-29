@@ -23,6 +23,7 @@ import com.example.learning.savedstops.SavedStopsStore
 import com.example.learning.settings.SettingsSource
 import com.example.learning.stops.GlobbedStopRecord
 import com.example.learning.stops.PickStopStore
+import com.example.learning.trips.TripsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -55,12 +56,12 @@ class TransitInfo(
     private val clock: ClockSource,
     private val appForeground: AppForegroundSource,
     private val scope: CoroutineScope,
-) : SavedStopsStore, PickStopStore {
+) : SavedStopsStore, PickStopStore, TripsStore {
     val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
         .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now(AGENCY_TIME_ZONE).truncatedTo(ChronoUnit.MINUTES))
 
     // The day times are labelled against ("Tomorrow 1:30 AM"); moves on at midnight with the clock.
-    val today: StateFlow<LocalDate> = currentMinute
+    override val today: StateFlow<LocalDate> = currentMinute
         .map { it.toLocalDate() }
         .stateIn(scope, SharingStarted.Eagerly, currentMinute.value.toLocalDate())
 
@@ -250,7 +251,7 @@ class TransitInfo(
         Log.d("TransitInfo", "Setting home bus stop to ${globbedBusStopRecord.globbedStopId}")
     }
 
-    suspend fun updateFocusedBusStopByStopId(stopId: String) {
+    override suspend fun updateFocusedBusStopByStopId(stopId: String) {
         getGlobbedStopById(stopId)?.let { updateFocusedBusStop(it) }
     }
 
@@ -271,7 +272,7 @@ class TransitInfo(
 
     // The stops a trip actually makes, in the order it calls at them (the query leaves rows unordered):
     // a station it runs straight through (no pickup, no drop-off) isn't one of them.
-    suspend fun getByTrip(tripId: String, date: LocalDate): List<StopTimesRecord> {
+    override suspend fun getByTrip(tripId: String, date: LocalDate): List<StopTimesRecord> {
         return gtfsStaticRepository.getStopTimesByTripId(tripId, date)
             .filter { it.pickupAllowed || it.dropOffAllowed }
             .sortedBy { it.sequence }
