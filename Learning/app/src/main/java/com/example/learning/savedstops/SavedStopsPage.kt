@@ -1,4 +1,4 @@
-package com.example.learning.ui
+package com.example.learning.savedstops
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,9 +46,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.learning.filters.FilterChipLabel
 import com.example.learning.filters.TransitFilterOptions
-import com.example.learning.savedstops.SavedNavEvent
-import com.example.learning.savedstops.SavedStop
-import com.example.learning.savedstops.SavedStopsViewModel
 import com.example.learning.stops.GlobbedStopRecord
 
 @Composable
