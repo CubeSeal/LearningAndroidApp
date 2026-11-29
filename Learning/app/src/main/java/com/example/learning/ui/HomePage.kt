@@ -79,6 +79,7 @@ import com.example.learning.LoadingScreen
 import com.example.learning.PickStop
 import com.example.learning.Trips
 import com.example.learning.departures.TransitMode
+import com.example.learning.departures.printTime
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.shortStandName
 import com.example.learning.home.DepartureTimeDisplay
@@ -86,7 +87,6 @@ import com.example.learning.home.FilterRowButton
 import com.example.learning.home.HomeNavEvent
 import com.example.learning.home.HomeViewModel
 import com.example.learning.home.timeDisplay
-import com.example.learning.printTime
 import com.example.learning.realtime.StopTimesRecordWithRealtime
 import com.example.learning.realtime.effectiveDepartureTime
 import com.example.learning.stops.GlobbedStopRecord
