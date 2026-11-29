@@ -47,9 +47,9 @@ import com.example.learning.designsystem.LoadingScreen
 import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
 import com.example.learning.stops.PickStopNavEvent
+import com.example.learning.stops.PickStopScreen
 import com.example.learning.ui.FilterScreen
 import com.example.learning.ui.HOMEScreen
-import com.example.learning.ui.PickStopScreen
 import com.example.learning.ui.SavedStopsScreen
 import com.example.learning.ui.TripsScreen
 import kotlinx.serialization.Serializable

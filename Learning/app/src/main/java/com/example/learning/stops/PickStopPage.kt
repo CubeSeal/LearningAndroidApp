@@ -1,4 +1,4 @@
-package com.example.learning.ui
+package com.example.learning.stops
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,9 +34,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.learning.designsystem.BackHeader
-import com.example.learning.stops.GlobbedStopRecord
-import com.example.learning.stops.PickStopNavEvent
-import com.example.learning.stops.PickStopViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
