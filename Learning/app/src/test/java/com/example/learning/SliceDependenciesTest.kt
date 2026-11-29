@@ -6,8 +6,8 @@ import java.io.File
 
 class SliceDependenciesTest {
     // The vertical slices, lowest first. A slice may import only the slices before it here — never
-    // one after it, the root package (the wiring) or ui/ — so any slice could be
-    // lifted out with just the slices beneath it. A new slice is added here, in its place.
+    // one after it, or the root package (the wiring) — so any slice could be lifted out with just
+    // the slices beneath it. A new slice is added here, in its place.
     private val slicesLowestFirst = listOf(
         "designsystem", "navigation", "platform", "departures", "trips", "stops", "filters", "realtime", "savedstops", "home", "settings", "gtfsdb",
     )
@@ -47,7 +47,7 @@ class SliceDependenciesTest {
 
     @Test
     fun `every slice directory is in the order`() {
-        val sliceDirectories = sources.listFiles { f -> f.isDirectory }!!.map { it.name }.toSet() - "ui"
+        val sliceDirectories = sources.listFiles { f -> f.isDirectory }!!.map { it.name }.toSet()
         assertEquals(sliceDirectories, slicesLowestFirst.toSet())
     }
 }
