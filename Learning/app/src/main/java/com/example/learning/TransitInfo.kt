@@ -6,7 +6,8 @@ import com.example.learning.departures.StopSchedule
 import com.example.learning.departures.StopTimesRecord
 import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
-import com.example.learning.filters.applicableFilters
+import com.example.learning.filters.distinguishingFilters
+import com.example.learning.filters.indexByFilter
 import com.example.learning.gtfsdb.GTFS_GH_OWNER
 import com.example.learning.home.HomeStore
 import com.example.learning.gtfsdb.GTFS_GH_REPO
@@ -33,7 +34,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -168,60 +168,26 @@ class TransitInfo(
             initialValue = null
         )
 
-    // Built from the whole timetable rather than any page of departures, so every route the stop
-    // serves is offered however far out its next run is.
-    override val filtersForBusStop = schedule
-        .filterNotNull()
-        .map { it.stopTimes }
-        .filter { it.isNotEmpty() }
-        .mapLatest { associatedTrips ->
-            // Each trip contributes the set of filter options that apply to it. A filter only helps if
-            // it distinguishes some trips from others — an option every trip carries (e.g. a stop served
-            // by a single route, or all-bus services) filters nothing, so we drop it.
-            val perTripFilters = associatedTrips.map { stopTimesRecord ->
-                val mode = stopTimesRecord.routeType
-                buildSet {
-                    stopTimesRecord.routeShortName?.takeIf { it.isNotBlank() }?.let { add(TransitFilterOptions.RouteShortName(it, mode)) }
-                    stopTimesRecord.tripHeadsign?.takeIf { it.isNotBlank() }?.let { add(TransitFilterOptions.TripHeadsign(it)) }
-                    add(TransitFilterOptions.TransportMode(mode))
-                    focusedBusStop
-                        .value
-                        ?.stopRecords
-                        ?.takeIf { it.size > 1 }
-                        ?.filter { it.stopId == stopTimesRecord.stopId }
-                        ?.forEach { if (it.stopName.isNotBlank()) add(TransitFilterOptions.StopStand(it.stopName, mode)) }
-                }
-            }
-            val totalTrips = perTripFilters.size
-            val filterList = perTripFilters
-                .flatten()
-                .groupingBy { it }
-                .eachCount()
-                .filterValues { it < totalTrips }
-                .keys
-            Log.d("TransitInfo", "Filter list = ${filterList.size} options")
-            filterList
-        }.stateIn(
-            scope = scope,
-            started = SharingStarted.Eagerly,
-            initialValue = emptySet()
-        )
+    private data class StopFilters(
+        val index: Map<TransitFilterOptions, List<ScheduledStopTime>> = emptyMap(),
+        val offered: Set<TransitFilterOptions> = emptySet(),
+    )
 
-    // Inverted index: filter option -> its matching timetable rows. Built once per stop (O(4n)) so a
-    // selected filter can stitch just its rows instead of the whole timetable. Consumed by
-    // HomeViewModel's filtering.
-    override val filterIndex: StateFlow<Map<TransitFilterOptions, List<ScheduledStopTime>>> =
+    // Built once per stop from the whole timetable rather than any page of departures: the inverted
+    // index (filter option -> matching rows, so a selected filter stitches only its own rows) and
+    // the distinguishing options offered to the user.
+    private val stopFilters: StateFlow<StopFilters> =
         schedule.map { schedule ->
-            buildMap<TransitFilterOptions, MutableList<ScheduledStopTime>> {
-                for (row in schedule?.stopTimes.orEmpty())
-                    for (f in row.applicableFilters)
-                        getOrPut(f) { mutableListOf() }.add(row)
-            }
-        }.stateIn(
-            scope,
-            SharingStarted.Eagerly,
-            emptyMap()
-        )
+            val rows = schedule?.stopTimes.orEmpty()
+            val index = rows.indexByFilter()
+            StopFilters(index = index, offered = index.distinguishingFilters(rows.size))
+        }.stateIn(scope, SharingStarted.Eagerly, StopFilters())
+
+    override val filtersForBusStop: StateFlow<Set<TransitFilterOptions>> =
+        stopFilters.map { it.offered }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    override val filterIndex: StateFlow<Map<TransitFilterOptions, List<ScheduledStopTime>>> =
+        stopFilters.map { it.index }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     override val savedStops: StateFlow<List<SavedStop>> = combine(settingsRepo.savedStops, databaseVersion) { entries, _ -> entries }
         .map { entries ->

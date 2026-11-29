@@ -697,6 +697,16 @@ class HomeViewModelTest {
         )
     }
 
+    @Test
+    fun `switching to a stop with no departures clears the available filters`() = runTest(rule.dispatcher) {
+        val (vm, _, _, fakeLocation, _) = buildVm(stops = listOf(stop, stop2), location = stopLoc)
+        assertTrue(vm.availableFiltersForBusStop.value.isNotEmpty())
+
+        fakeLocation.changeLocation(stop2Loc)
+
+        assertEquals(emptySet<TransitFilterOptions>(), vm.availableFiltersForBusStop.value)
+    }
+
     // trip-100's update as the feed reports it: one entity, varied by its stop updates and status.
     private fun realtimeForTrip100(
         vararg stopUpdates: RealtimeStopUpdate,

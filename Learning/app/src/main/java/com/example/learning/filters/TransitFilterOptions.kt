@@ -86,3 +86,15 @@ val ScheduledStopTime.applicableFilters: Set<TransitFilterOptions>
         stopName.takeIf { it.isNotBlank() }?.let { TransitFilterOptions.StopStand(it, routeType) },
         TransitFilterOptions.TransportMode(routeType),
     )
+
+fun List<ScheduledStopTime>.indexByFilter(): Map<TransitFilterOptions, List<ScheduledStopTime>> =
+    buildMap<TransitFilterOptions, MutableList<ScheduledStopTime>> {
+        for (row in this@indexByFilter)
+            for (filter in row.applicableFilters)
+                getOrPut(filter) { mutableListOf() }.add(row)
+    }
+
+// An option every departure carries filters nothing, so only options matching fewer than all
+// departures are offered to the user.
+fun Map<TransitFilterOptions, List<ScheduledStopTime>>.distinguishingFilters(totalTrips: Int): Set<TransitFilterOptions> =
+    filterValues { it.size < totalTrips }.keys
