@@ -20,18 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,8 +36,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.example.learning.AppViewModelProvider
 import com.example.learning.departures.StopTimesRecord
 import com.example.learning.departures.timeLabel
 import com.example.learning.designsystem.BackHeader
@@ -57,22 +49,21 @@ import java.time.LocalDate
 
 @Composable
 fun TripsScreen(
-    navController: NavController,
-    viewModel: TripsViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    viewModel: TripsViewModel,
+    onNavigate: (TripsNavEvent) -> Unit,
 ) {
     val stopTimesByTrip by viewModel.stopTimesRecord.collectAsStateWithLifecycle()
     val scrollTarget by viewModel.scrollTarget.collectAsStateWithLifecycle()
     val focusedIndex by viewModel.focusedIndex.collectAsStateWithLifecycle()
     val today by viewModel.today.collectAsStateWithLifecycle()
     val tripHeader by viewModel.tripHeader.collectAsStateWithLifecycle()
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
 
     // Re-arm the ViewModel's "navigate once" latch each time this screen is shown.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
 
     LaunchedEffect(Unit) {
-        viewModel.navEvents.collect { event ->
-            if (event is TripsNavEvent.PopBack) navController.popBackStack()
-        }
+        viewModel.navEvents.collect { currentOnNavigate(it) }
     }
 
     Column {

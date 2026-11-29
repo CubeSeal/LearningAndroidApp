@@ -48,6 +48,7 @@ import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
 import com.example.learning.stops.PickStopNavEvent
 import com.example.learning.stops.PickStopScreen
+import com.example.learning.trips.TripsNavEvent
 import com.example.learning.ui.FilterScreen
 import com.example.learning.ui.HOMEScreen
 import com.example.learning.ui.SavedStopsScreen
@@ -206,7 +207,11 @@ fun HomeNavHost(
                 )
             }
         ) {
-            TripsScreen(navController)
+            TripsScreen(viewModel(factory = AppViewModelProvider.Factory)) { event ->
+                when (event) {
+                    TripsNavEvent.PopBack -> navController.popBackStack()
+                }
+            }
         }
 
         composable<PickStop>(
