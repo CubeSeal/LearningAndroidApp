@@ -48,6 +48,7 @@ import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
 import com.example.learning.filters.FilterNavEvent
 import com.example.learning.filters.FilterScreen
+import com.example.learning.home.HOMEScreen
 import com.example.learning.home.HomeNavEvent
 import com.example.learning.savedstops.SavedNavEvent
 import com.example.learning.savedstops.SavedStopsScreen
@@ -55,7 +56,6 @@ import com.example.learning.stops.PickStopNavEvent
 import com.example.learning.stops.PickStopScreen
 import com.example.learning.trips.TripsNavEvent
 import com.example.learning.trips.TripsScreen
-import com.example.learning.ui.HOMEScreen
 import kotlinx.serialization.Serializable
 
 @Serializable

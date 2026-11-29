@@ -1,4 +1,4 @@
-package com.example.learning.ui
+package com.example.learning.home
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -74,11 +74,6 @@ import com.example.learning.designsystem.LoadingScreen
 import com.example.learning.filters.FilterChipLabel
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.shortStandName
-import com.example.learning.home.DepartureTimeDisplay
-import com.example.learning.home.FilterRowButton
-import com.example.learning.home.HomeNavEvent
-import com.example.learning.home.HomeViewModel
-import com.example.learning.home.timeDisplay
 import com.example.learning.realtime.StopTimesRecordWithRealtime
 import com.example.learning.realtime.effectiveDepartureTime
 import com.example.learning.stops.GlobbedStopRecord
