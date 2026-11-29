@@ -1,12 +1,12 @@
 package com.example.learning.savedstops
 
 import app.cash.turbine.test
-import com.example.learning.HomeViewModel
 import com.example.learning.MainDispatcherRule
 import com.example.learning.buildTransitInfo
 import com.example.learning.departures.TransitMode
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.home.HomeViewModel
 import com.example.learning.homeViewModel
 import com.example.learning.platform.FakeLocationSource
 import com.example.learning.platform.LatLon

@@ -1,11 +1,10 @@
-package com.example.learning
+package com.example.learning.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.departuresFrom
 import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
-import com.example.learning.home.HomeStore
 import com.example.learning.navigation.LatchedNavigationEvents
 import com.example.learning.realtime.StopTimesRecordWithRealtime
 import com.example.learning.realtime.effectiveDepartureTime

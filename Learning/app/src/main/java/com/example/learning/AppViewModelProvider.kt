@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import com.example.learning.filters.FilterViewModel
+import com.example.learning.home.HomeViewModel
 import com.example.learning.savedstops.SavedStopsViewModel
 import com.example.learning.stops.PickStopViewModel
 import com.example.learning.trips.TripsViewModel
