@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -32,8 +33,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.example.learning.AppViewModelProvider
 import com.example.learning.designsystem.BackHeader
 import com.example.learning.stops.GlobbedStopRecord
 import com.example.learning.stops.PickStopNavEvent
@@ -42,20 +41,19 @@ import com.example.learning.stops.PickStopViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickStopScreen(
-    navController: NavController,
-    viewModel: PickStopViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    viewModel: PickStopViewModel,
+    onNavigate: (PickStopNavEvent) -> Unit,
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val filteredStops by viewModel.filteredBusStops.collectAsStateWithLifecycle()
     val closestStops by viewModel.closestBusStops.collectAsStateWithLifecycle()
     val searchExpanded by viewModel.searchExpanded.collectAsStateWithLifecycle()
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
 
     LaunchedEffect(Unit) {
-        viewModel.navEvents.collect { event ->
-            if (event is PickStopNavEvent.PopBack) navController.popBackStack()
-        }
+        viewModel.navEvents.collect { currentOnNavigate(it) }
     }
 
     Column(

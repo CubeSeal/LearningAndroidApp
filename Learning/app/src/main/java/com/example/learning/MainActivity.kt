@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -45,6 +46,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.learning.designsystem.LoadingScreen
 import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
+import com.example.learning.stops.PickStopNavEvent
 import com.example.learning.ui.FilterScreen
 import com.example.learning.ui.HOMEScreen
 import com.example.learning.ui.PickStopScreen
@@ -221,7 +223,11 @@ fun HomeNavHost(
                 )
             }
         ) {
-            PickStopScreen(navController)
+            PickStopScreen(viewModel(factory = AppViewModelProvider.Factory)) { event ->
+                when (event) {
+                    PickStopNavEvent.PopBack -> navController.popBackStack()
+                }
+            }
         }
 
         composable<Filter>(
