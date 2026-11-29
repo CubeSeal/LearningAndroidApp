@@ -74,25 +74,28 @@ then `emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indi
 
 ### Module layout: where the app stands
 
-**Domain slices done; screens not yet (2026-11-28).** Under `com.example.learning`, one way only
+**Domain slices done; screens moving in (2026-11-29).** Under `com.example.learning`, one way only
 (each imports only those listed before it; `SliceDependenciesTest` fails otherwise, and on a slice
 directory missing from its list):
 
+- `navigation` — `LatchedNavigationEvents`, used by every screen's ViewModel
 - `platform` — the device seams (clock + `AGENCY_TIME_ZONE`, location + `LatLon`, foreground, files)
 - `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time
 - `stops` — globbed stops, `closestTo`
-- `filters` — `TransitFilterOptions`, `applicableFilters`, `FilterSelection` (the committed and pinned filters, one per app)
+- `filters` — `TransitFilterOptions`, `applicableFilters`, `FilterSelection` (the committed and pinned filters, one per app), `FilterViewModel`
 - `realtime` — the feed, its decoding, the merge onto departures
-- `savedstops` — `SavedStopEntry` (the stored form) and `SavedStop`
+- `savedstops` — `SavedStopEntry` (the stored form), `SavedStop`, `SavedStopsStore`, `SavedStopsViewModel`
 - `settings` — `SettingsSource`, the saved-stops JSON format
 - `gtfsdb` — Room, database files, validation and bootstrap, the release download, the static
   repository and its fake: the app's half of the converter contract
 
-Still horizontal: `TransitInfo`, every ViewModel and `AppViewModelProvider` in the root, every
-screen in `ui/`. A screen can't join its slice yet: its ViewModel needs `TransitInfo`, which needs
-every slice, so `filters` → `TransitInfo` → `filters` would be a cycle. The fix is to break
-`TransitInfo` into per-slice state (filter selection is done: `filters/FilterSelection`; next saved stops into `savedstops`,
-the focused stop into `stops`) so each ViewModel and screen can live with its slice.
+Still horizontal (2026-11-29): `TransitInfo`, `AppViewModelProvider`, the Home, PickStop and Trips
+ViewModels in the root, and every screen in `ui/`. **How a ViewModel joins its slice:** it takes
+only what its slice or the ones beneath provide (`FilterViewModel` takes `FilterSelection` and a
+flow). Where the implementation needs a slice above (the static DB in `gtfsdb`, `settings`), the
+slice declares the interface and `TransitInfo`, the root's wiring, implements it
+(`savedstops/SavedStopsStore`). Its test moves with it. The state can't simply move down: reading a
+stop or a saved stop needs `StaticGtfsSource`, which lives in `gtfsdb`, the top slice.
 `tools/gtfs-converter/` is the model: a whole program whose only contract with the app is the
 database it produces. New code goes into its slice — never into the root or `ui/`.
 
