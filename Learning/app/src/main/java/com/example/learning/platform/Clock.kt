@@ -19,6 +19,9 @@ val AGENCY_TIME_ZONE: ZoneId = ZoneId.of("Australia/Sydney")
 
 /** Wall-clock time in [AGENCY_TIME_ZONE], behind a seam so tests can move it forward. */
 interface ClockSource {
+    /** The current wall-clock time in [AGENCY_TIME_ZONE]. */
+    fun now(): LocalDateTime
+
     /** The current minute, emitted again each time a new one starts. */
     val currentMinute: Flow<LocalDateTime>
 }
@@ -26,9 +29,11 @@ interface ClockSource {
 class SystemClockSource(systemClock: Clock = Clock.systemDefaultZone()) : ClockSource {
     private val agencyClock = systemClock.withZone(AGENCY_TIME_ZONE)
 
+    override fun now(): LocalDateTime = LocalDateTime.now(agencyClock)
+
     override val currentMinute: Flow<LocalDateTime> = flow {
         while (true) {
-            val now = LocalDateTime.now(agencyClock)
+            val now = now()
             emit(now.truncatedTo(ChronoUnit.MINUTES))
             val nextMinute = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
             delay(ChronoUnit.MILLIS.between(now, nextMinute))
@@ -38,6 +43,7 @@ class SystemClockSource(systemClock: Clock = Clock.systemDefaultZone()) : ClockS
 
 class FakeClockSource(start: LocalDateTime = LocalDateTime.now()) : ClockSource {
     private val _currentMinute = MutableStateFlow(start.truncatedTo(ChronoUnit.MINUTES))
+    override fun now(): LocalDateTime = _currentMinute.value
     override val currentMinute = _currentMinute.asStateFlow()
 
     fun advanceMinutes(minutes: Long = 1) = _currentMinute.update { it.plusMinutes(minutes) }

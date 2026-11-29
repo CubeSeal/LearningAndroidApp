@@ -13,7 +13,6 @@ import com.example.learning.home.HomeStore
 import com.example.learning.gtfsdb.GTFS_GH_REPO
 import com.example.learning.gtfsdb.StaticGtfsSource
 import com.example.learning.gtfsdb.syncKeepingCurrentOnFailure
-import com.example.learning.platform.AGENCY_TIME_ZONE
 import com.example.learning.platform.AppForegroundSource
 import com.example.learning.platform.ClockSource
 import com.example.learning.platform.LocationMode
@@ -59,7 +58,7 @@ class TransitInfo(
     private val scope: CoroutineScope,
 ) : HomeStore, SavedStopsStore, PickStopStore, TripsStore {
     override val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
-        .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now(AGENCY_TIME_ZONE).truncatedTo(ChronoUnit.MINUTES))
+        .stateIn(scope, SharingStarted.Eagerly, clock.now().truncatedTo(ChronoUnit.MINUTES))
 
     // The day times are labelled against ("Tomorrow 1:30 AM"); moves on at midnight with the clock.
     override val today: StateFlow<LocalDate> = currentMinute

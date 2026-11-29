@@ -7,8 +7,10 @@ import com.example.learning.departures.ScheduledStopTime
 import com.example.learning.departures.StopTimesRecord
 import com.example.learning.departures.TransitMode
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.platform.ClockSource
 import com.example.learning.platform.FakeClockSource
 import com.example.learning.platform.LatLon
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -101,6 +103,17 @@ class TripsViewModelTest {
 
         clock.advanceMinutes()
         assertEquals(LocalDate.of(2026, 7, 20), vm.today.value)
+    }
+
+    @Test
+    fun `today starts from the clock before the first minute tick, not wall-clock time`() = runTest(rule.dispatcher) {
+        val silentClock = object : ClockSource {
+            override fun now() = LocalDateTime.of(2026, 7, 19, 9, 0)
+            override val currentMinute = emptyFlow<LocalDateTime>()
+        }
+        val vm = TripsViewModel("T1", "S2", date, buildTransitInfo(clock = silentClock))
+
+        assertEquals(LocalDate.of(2026, 7, 19), vm.today.value)
     }
 
     @Test

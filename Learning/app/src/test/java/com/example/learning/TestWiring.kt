@@ -1,6 +1,7 @@
 package com.example.learning
 
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
+import com.example.learning.platform.ClockSource
 import com.example.learning.platform.FakeAppForegroundSource
 import com.example.learning.platform.FakeClockSource
 import com.example.learning.platform.FakeLocationSource
@@ -20,7 +21,7 @@ fun TestScope.buildTransitInfo(
     gtfsRealtimeRepository: FakeRealtimeSource = FakeRealtimeSource(),
     locationRepo: FakeLocationSource = FakeLocationSource(),
     settingsRepo: FakeSettingsSource = FakeSettingsSource(),
-    clock: FakeClockSource = FakeClockSource(testNow),
+    clock: ClockSource = FakeClockSource(testNow),
     appForeground: FakeAppForegroundSource = FakeAppForegroundSource(),
 ) = TransitInfo(
     gtfsStaticRepository,

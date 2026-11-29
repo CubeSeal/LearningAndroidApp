@@ -16,4 +16,11 @@ class SystemClockSourceTest {
 
         assertEquals(LocalDateTime.of(2026, 11, 28, 11, 0), SystemClockSource(phoneInUtc).currentMinute.first())
     }
+
+    @Test
+    fun `now is Sydney time whatever zone the phone is set to`() {
+        val phoneInUtc = Clock.fixed(Instant.parse("2026-11-28T00:00:30Z"), ZoneOffset.UTC)
+
+        assertEquals(LocalDateTime.of(2026, 11, 28, 11, 0, 30), SystemClockSource(phoneInUtc).now())
+    }
 }
