@@ -46,11 +46,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.learning.AppViewModelProvider
 import com.example.learning.Home
-import com.example.learning.SavedNavEvent
-import com.example.learning.SavedStopsViewModel
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.resetTo
+import com.example.learning.savedstops.SavedNavEvent
 import com.example.learning.savedstops.SavedStop
+import com.example.learning.savedstops.SavedStopsViewModel
 import com.example.learning.stops.GlobbedStopRecord
 
 @Composable

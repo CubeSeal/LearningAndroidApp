@@ -15,6 +15,7 @@ import com.example.learning.realtime.FakeRealtimeSource
 import com.example.learning.realtime.RealtimeStopUpdate
 import com.example.learning.realtime.RealtimeTripInfo
 import com.example.learning.realtime.RealtimeTripStatus
+import com.example.learning.savedstops.SavedStopsViewModel
 import com.example.learning.settings.FakeSettingsSource
 import com.example.learning.stops.GlobbedStopRecord
 import com.example.learning.stops.StopRecord

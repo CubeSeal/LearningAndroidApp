@@ -1,10 +1,9 @@
-package com.example.learning
+package com.example.learning.savedstops
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.navigation.LatchedNavigationEvents
-import com.example.learning.savedstops.SavedStopsStore
 import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
