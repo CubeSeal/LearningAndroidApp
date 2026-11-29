@@ -19,6 +19,7 @@ import com.example.learning.platform.LocationSource
 import com.example.learning.realtime.RealtimeGtfsSource
 import com.example.learning.realtime.RealtimeTripInfo
 import com.example.learning.savedstops.SavedStop
+import com.example.learning.savedstops.SavedStopsStore
 import com.example.learning.settings.SettingsSource
 import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +54,7 @@ class TransitInfo(
     private val clock: ClockSource,
     private val appForeground: AppForegroundSource,
     private val scope: CoroutineScope,
-) {
+) : SavedStopsStore {
     val currentMinute: StateFlow<LocalDateTime> = clock.currentMinute
         .stateIn(scope, SharingStarted.Eagerly, LocalDateTime.now(AGENCY_TIME_ZONE).truncatedTo(ChronoUnit.MINUTES))
 
@@ -219,7 +220,7 @@ class TransitInfo(
             emptyMap()
         )
 
-    val savedStops: StateFlow<List<SavedStop>> = combine(settingsRepo.savedStops, databaseVersion) { entries, _ -> entries }
+    override val savedStops: StateFlow<List<SavedStop>> = combine(settingsRepo.savedStops, databaseVersion) { entries, _ -> entries }
         .map { entries ->
             entries.mapNotNull { entry ->
                 gtfsStaticRepository.getGlobbedStopById(entry.stopId)?.let { stop ->
@@ -235,8 +236,7 @@ class TransitInfo(
 
     val filterSelection = FilterSelection()
 
-    /** Focus [stop] and apply the saved [combo] (empty = the naked stop, so clear). */
-    suspend fun selectSavedStop(stop: GlobbedStopRecord, combo: Set<TransitFilterOptions>) {
+    override suspend fun selectSavedStop(stop: GlobbedStopRecord, combo: Set<TransitFilterOptions>) {
         updateFocusedBusStop(stop)
         if (combo.isEmpty()) filterSelection.clear() else filterSelection.applyFilters(combo)
     }
@@ -282,13 +282,11 @@ class TransitInfo(
         else settingsRepo.addSavedCombo(stop.globbedStopId, filters.toList())
     }
 
-    /** Remove a single saved filter combo from a stop (the stop itself stays saved). */
-    suspend fun removeSavedCombo(stopId: String, combo: Set<TransitFilterOptions>) {
+    override suspend fun removeSavedCombo(stopId: String, combo: Set<TransitFilterOptions>) {
         settingsRepo.removeSavedCombo(stopId, combo.toList())
     }
 
-    /** Clear-all: remove the whole saved stop, combos included. */
-    suspend fun removeSavedStop(globbedBusStopRecord: GlobbedStopRecord) {
+    override suspend fun removeSavedStop(globbedBusStopRecord: GlobbedStopRecord) {
         settingsRepo.removeSavedStop(globbedBusStopRecord.globbedStopId)
     }
 }

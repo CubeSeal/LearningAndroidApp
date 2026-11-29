@@ -3,6 +3,7 @@ package com.example.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.filters.TransitFilterOptions
+import com.example.learning.savedstops.SavedStopsStore
 import com.example.learning.stops.GlobbedStopRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,9 +17,9 @@ sealed interface SavedNavEvent {
 }
 
 class SavedStopsViewModel(
-    private val transitInfo: TransitInfo
+    private val store: SavedStopsStore,
 ) : ViewModel() {
-    val savedStops = transitInfo.savedStops
+    val savedStops = store.savedStops
 
     private val _expandedSavedStops = MutableStateFlow(setOf<String>())
     val expandedSavedStops: StateFlow<Set<String>> = _expandedSavedStops.asStateFlow()
@@ -37,7 +38,7 @@ class SavedStopsViewModel(
     }
 
     fun removeCombo(stopId: String, combo: Set<TransitFilterOptions>) = viewModelScope.launch {
-        transitInfo.removeSavedCombo(stopId, combo)
+        store.removeSavedCombo(stopId, combo)
     }
 
     fun onClearAllClicked(stop: GlobbedStopRecord) { _pendingClearAll.value = stop }
@@ -45,12 +46,12 @@ class SavedStopsViewModel(
     fun onConfirmClearAll() {
         val stop = _pendingClearAll.value ?: return
         _pendingClearAll.value = null
-        viewModelScope.launch { transitInfo.removeSavedStop(stop) }
+        viewModelScope.launch { store.removeSavedStop(stop) }
     }
 
     fun onSavedStopSelected(stop: GlobbedStopRecord, combo: Set<TransitFilterOptions>) =
         navigation.navigateAfter(viewModelScope) {
-            transitInfo.selectSavedStop(stop, combo)
+            store.selectSavedStop(stop, combo)
             SavedNavEvent.NavigateToHome
         }
 }
