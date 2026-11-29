@@ -29,8 +29,8 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
 
-/** One-shot navigation intents emitted by [HomeViewModel]. The composable collects these and drives
- *  the NavController, so the *decision* to navigate lives (and is tested) in the ViewModel. */
+/** One-shot navigation intents emitted by [HomeViewModel]. The screen forwards them and the nav host
+ *  maps each to a route, so the *decision* to navigate lives (and is tested) in the ViewModel. */
 sealed interface HomeNavEvent {
     data object OpenPickStop : HomeNavEvent
     data object OpenFilters : HomeNavEvent
