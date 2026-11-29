@@ -1,9 +1,5 @@
 package com.example.learning
 
-// The main navigation components
-
-// Helper for finding the start destination in the graph
-
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -170,9 +166,6 @@ fun HomeNavHost(
         startDestination = Home,
         modifier = modifier,
         enterTransition = { fadeIn(tween(blinkDuration)) },
-//        exitTransition = { fadeOut(tween(blinkDuration)) },
-//        popEnterTransition = { fadeIn(tween(blinkDuration)) },
-//        popExitTransition = { fadeOut(tween(blinkDuration)) }
     ) {
         composable<Home>(
             exitTransition = { fadeOut(tween(slideDuration)) },
