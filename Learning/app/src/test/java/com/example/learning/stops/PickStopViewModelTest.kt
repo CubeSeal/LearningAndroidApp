@@ -1,13 +1,13 @@
-package com.example.learning
+package com.example.learning.stops
 
 import app.cash.turbine.test
+import com.example.learning.MainDispatcherRule
+import com.example.learning.buildTransitInfo
 import com.example.learning.gtfsdb.FakeStaticGtfsSource
 import com.example.learning.platform.FakeLocationSource
 import com.example.learning.platform.LatLon
 import com.example.learning.realtime.FakeRealtimeSource
 import com.example.learning.settings.FakeSettingsSource
-import com.example.learning.stops.GlobbedStopRecord
-import com.example.learning.stops.StopRecord
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import com.example.learning.filters.FilterViewModel
 import com.example.learning.savedstops.SavedStopsViewModel
+import com.example.learning.stops.PickStopViewModel
 import java.time.LocalDate
 
 object AppViewModelProvider {
