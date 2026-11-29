@@ -1,5 +1,10 @@
 {
   "permissions": {
+    "deny": [
+      "Bash(sed)",
+      "Bash(sed *)",
+      "Bash(xargs *sed *)"
+    ],
     "ask": [
       "Bash(jj git push)",
       "Bash(jj git push *)"
