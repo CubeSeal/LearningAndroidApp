@@ -1,4 +1,4 @@
-package com.example.learning.ui.theme
+package com.example.learning.designsystem
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme

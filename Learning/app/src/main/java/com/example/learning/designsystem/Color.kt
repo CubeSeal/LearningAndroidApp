@@ -1,4 +1,4 @@
-package com.example.learning.ui.theme
+package com.example.learning.designsystem
 import androidx.compose.ui.graphics.Color
 
 val primaryLight = Color(0xFF415F91)

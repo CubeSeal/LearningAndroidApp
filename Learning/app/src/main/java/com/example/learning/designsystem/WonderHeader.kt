@@ -1,4 +1,4 @@
-package com.example.learning.ui
+package com.example.learning.designsystem
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight

@@ -34,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.learning.AppViewModelProvider
-import com.example.learning.BackHeader
+import com.example.learning.designsystem.BackHeader
 import com.example.learning.stops.GlobbedStopRecord
 import com.example.learning.stops.PickStopNavEvent
 import com.example.learning.stops.PickStopViewModel

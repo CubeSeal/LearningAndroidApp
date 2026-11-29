@@ -1,4 +1,4 @@
-package com.example.learning.ui.theme
+package com.example.learning.designsystem
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

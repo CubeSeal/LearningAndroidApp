@@ -9,7 +9,7 @@ class SliceDependenciesTest {
     // one after it, the root package (the wiring) or ui/ — so any slice could be
     // lifted out with just the slices beneath it. A new slice is added here, in its place.
     private val slicesLowestFirst = listOf(
-        "navigation", "platform", "departures", "trips", "stops", "filters", "realtime", "savedstops", "home", "settings", "gtfsdb",
+        "designsystem", "navigation", "platform", "departures", "trips", "stops", "filters", "realtime", "savedstops", "home", "settings", "gtfsdb",
     )
 
     // Generated into the root package by the build; it depends on nothing.

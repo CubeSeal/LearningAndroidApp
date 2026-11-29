@@ -44,11 +44,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.learning.AppViewModelProvider
-import com.example.learning.BackHeader
-import com.example.learning.EmptyScreen
-import com.example.learning.LoadingScreen
 import com.example.learning.departures.StopTimesRecord
 import com.example.learning.departures.timeLabel
+import com.example.learning.designsystem.BackHeader
+import com.example.learning.designsystem.EmptyScreen
+import com.example.learning.designsystem.LoadingScreen
 import com.example.learning.trips.ScrollTarget
 import com.example.learning.trips.TripHeader
 import com.example.learning.trips.TripsNavEvent

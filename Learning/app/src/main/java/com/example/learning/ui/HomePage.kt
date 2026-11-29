@@ -68,13 +68,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.learning.AppViewModelProvider
-import com.example.learning.EmptyScreen
 import com.example.learning.Filter
-import com.example.learning.LoadingScreen
 import com.example.learning.PickStop
 import com.example.learning.Trips
 import com.example.learning.departures.ModeRoundel
 import com.example.learning.departures.timeLabel
+import com.example.learning.designsystem.EmptyScreen
+import com.example.learning.designsystem.LoadingScreen
 import com.example.learning.filters.FilterChipLabel
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.shortStandName
