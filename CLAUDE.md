@@ -81,7 +81,7 @@ directory missing from its list):
 - `platform` — the device seams (clock + `AGENCY_TIME_ZONE`, location + `LatLon`, foreground, files)
 - `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time
 - `stops` — globbed stops, `closestTo`
-- `filters` — `TransitFilterOptions`, `applicableFilters`
+- `filters` — `TransitFilterOptions`, `applicableFilters`, `FilterSelection` (the committed and pinned filters, one per app)
 - `realtime` — the feed, its decoding, the merge onto departures
 - `savedstops` — `SavedStopEntry` (the stored form) and `SavedStop`
 - `settings` — `SettingsSource`, the saved-stops JSON format
@@ -91,7 +91,7 @@ directory missing from its list):
 Still horizontal: `TransitInfo`, every ViewModel and `AppViewModelProvider` in the root, every
 screen in `ui/`. A screen can't join its slice yet: its ViewModel needs `TransitInfo`, which needs
 every slice, so `filters` → `TransitInfo` → `filters` would be a cycle. The fix is to break
-`TransitInfo` into per-slice state (filter selection into `filters`, saved stops into `savedstops`,
+`TransitInfo` into per-slice state (filter selection is done: `filters/FilterSelection`; next saved stops into `savedstops`,
 the focused stop into `stops`) so each ViewModel and screen can live with its slice.
 `tools/gtfs-converter/` is the model: a whole program whose only contract with the app is the
 database it produces. New code goes into its slice — never into the root or `ui/`.
@@ -107,7 +107,7 @@ Slices (platform, gtfsdb, realtime, settings, …)  →  TransitInfo  →  ViewM
 
 - **`ApplicationRepos`** (`Application.kt`) is the manually-wired DI container, held by `LearningApplication`. There is no DI framework — dependencies are constructed by hand and passed down. `MainActivity` asks for location permission if it isn't already granted, then calls `repos.startup.start(locationGranted)` — on every creation, since `AppStartup` (application-scoped, idempotent) bootstraps only once. Without location the app still runs; the user searches for a stop. The UI shows `LoadingScreen` until `startup.loaded` flips true.
 - **`TransitInfo`** (`TransitInfo.kt`) is the domain layer that merges static schedule + realtime + location + settings into `StateFlow`s that ViewModels consume. It owns the reactive pipeline: `currentMinute` ticks each minute; `closestBusStops`, `focusedBusStop`, `schedule` (the focused stop's undated timetable + `ServiceCalendar`), `filtersForBusStop` and `filterIndex` are all derived flows. Filters come from the whole timetable, never a page of departures. The realtime overlay is keyed by `(tripId, stopId)` and joined onto stitched departures as a nullable field (`StopTimesRecordWithRealtime`, via `withRealtime`) — null means "no realtime info yet", and only a trip's first (nearest) run gets it.
-- **ViewModels** (`HomeViewModel`, `PickStopViewModel`, `TripsViewModel`) are thin; they mostly re-expose `TransitInfo` flows and hold UI-local state (filter selection, search query). They're created via `AppViewModelProvider.Factory`.
+- **ViewModels** (`HomeViewModel`, `PickStopViewModel`, `TripsViewModel`) are thin; they mostly re-expose `TransitInfo` flows and hold UI-local state (filter staging, search query). They're created via `AppViewModelProvider.Factory`.
 
 ### Navigation
 
@@ -144,7 +144,7 @@ The general rules (TDD loop, what a test specifies, seams and fakes, humble obje
 
 **ViewModels own all UI state and actions — composables are dumb renderers.** Tests drive ViewModels directly as plain JVM objects, never rendering Compose. **Persistent state = `StateFlow`; one-shot effects (snackbar, scroll-to-top) = `Channel(BUFFERED).receiveAsFlow()` exposed as `Flow`; navigation goes through `LatchedNavigationEvents`** (the same channel plus the latch that makes one gesture navigate once: `navigate`, or `navigateAfter` when an action must run first). Each screen collects these with `LaunchedEffect`; composables hold no decision state.
 
-- **A test's only entry point is a ViewModel method; its only exits are a VM flow or an injected fake.** `TransitInfo` is wiring — construct it, hand it to the VMs, never read or call it again. Poking it skips logic that ships: the double-nav latch, `applyFilters`' pinning of the filter row. (Calling `transitInfo.selectSavedStop` twice "works"; calling `SavedStopsViewModel.onSavedStopSelected` twice doesn't, because the first tap navigates away.)
+- **A test's only entry point is a ViewModel method; its only exits are a VM flow or an injected fake.** `TransitInfo` is wiring — construct it, hand it to the VMs, never read or call it again. Poking it skips logic that ships, such as the double-nav latch. (Calling `transitInfo.selectSavedStop` twice "works"; calling `SavedStopsViewModel.onSavedStopSelected` twice doesn't, because the first tap navigates away.)
 - **Assert side effects at the fake, not the domain cache:** `fakeSettingsSource.savedStops` is what got persisted; `transitInfo.savedStops` is only the in-memory rebuild.
 - **Cross-screen behaviour = two real ViewModels over one `TransitInfo`**, asserting on the destination's VM. Script the lifecycle beats the real screen emits (`onScreenResumed()` between two selections stands in for `ON_RESUME` after the round trip to Home) — part of the journey, not scaffolding to dodge the latch.
 - **`TripsViewModel` takes typed args** (`tripId`, `stopId`, `date`), not a `SavedStateHandle`; `AppViewModelProvider.Factory` calls `toRoute()` and passes them, keeping it free of `Bundle`.
@@ -194,7 +194,7 @@ Worked examples of the general style rules, to copy:
 
 - **Behaviour on the type:** `TransitFilterOptions.typeRank`/`modeRank`/`filterLabel` replaced four free switch functions; `TransitMode` carries its own `rank` and `label`. The deliberate exception: `toFilterTab()` is an external `when` in `FilterViewModel.kt`, keeping a UI concept out of the domain file.
 - **One protocol:** making `TransitFilterOptions` `Comparable` collapsed a `compareBy(…).thenBy{…}` chain in `HomeViewModel` and a `byLabel` comparator in `FilterPage.kt` to `.sorted()`.
-- **Delete the redundant mechanism:** moving filter selection into `TransitInfo` deleted the `_filterSelection` `Channel`, whose buffering had been masking a bug; `syncKeepingCurrentOnFailure` replaced two try/catches.
+- **Delete the redundant mechanism:** holding filter selection as shared state (now `FilterSelection`) deleted the `_filterSelection` `Channel` that used to carry it, whose buffering had been masking a bug; `syncKeepingCurrentOnFailure` replaced two try/catches.
 - **Declaration order:** `FilterTabs.entries.filter { it in options }`; `TransitMode` lists `TRAIN` before `BUS` and carries an explicit `rank`.
 - **Naming patterns:** a seam is `<Thing>Source`; a production implementation is named for its data's origin (`SystemClockSource`, `ProcessLifecycleForegroundSource`, `GtfsRealtimeRepository`) and its fake is `Fake<Interface>`; booleans read as predicates (`hasPermission`, `inForeground`, `pickupAllowed`); a fake's driver is a verb for the world changing (`advanceMinutes`, `changeLocation`, `goOffline`, `moveToBackground`). Android says foreground/background, GTFS says stop times and service dates, so the code does too.
 
