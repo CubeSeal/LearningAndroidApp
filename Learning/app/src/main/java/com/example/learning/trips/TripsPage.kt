@@ -1,4 +1,4 @@
-package com.example.learning.ui
+package com.example.learning.trips
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -41,10 +41,6 @@ import com.example.learning.departures.timeLabel
 import com.example.learning.designsystem.BackHeader
 import com.example.learning.designsystem.EmptyScreen
 import com.example.learning.designsystem.LoadingScreen
-import com.example.learning.trips.ScrollTarget
-import com.example.learning.trips.TripHeader
-import com.example.learning.trips.TripsNavEvent
-import com.example.learning.trips.TripsViewModel
 import java.time.LocalDate
 
 @Composable
