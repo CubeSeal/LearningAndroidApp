@@ -47,12 +47,12 @@ import com.example.learning.AppViewModelProvider
 import com.example.learning.BackHeader
 import com.example.learning.EmptyScreen
 import com.example.learning.LoadingScreen
-import com.example.learning.ScrollTarget
-import com.example.learning.TripHeader
-import com.example.learning.TripsNavEvent
-import com.example.learning.TripsViewModel
 import com.example.learning.departures.StopTimesRecord
 import com.example.learning.printTime
+import com.example.learning.trips.ScrollTarget
+import com.example.learning.trips.TripHeader
+import com.example.learning.trips.TripsNavEvent
+import com.example.learning.trips.TripsViewModel
 import java.time.LocalDate
 
 @Composable

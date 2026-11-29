@@ -1,10 +1,9 @@
-package com.example.learning
+package com.example.learning.trips
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.StopTimesRecord
-import com.example.learning.trips.TripsStore
 import com.example.learning.navigation.LatchedNavigationEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted

@@ -1,6 +1,8 @@
-package com.example.learning
+package com.example.learning.trips
 
 import app.cash.turbine.test
+import com.example.learning.MainDispatcherRule
+import com.example.learning.buildTransitInfo
 import com.example.learning.departures.ScheduledStopTime
 import com.example.learning.departures.StopTimesRecord
 import com.example.learning.departures.TransitMode
