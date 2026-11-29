@@ -15,6 +15,7 @@ import com.example.learning.stops.StopRecord
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -80,6 +81,9 @@ class FilterViewModelTest {
     private val busRoute370 = TransitFilterOptions.RouteShortName("370", TransitMode.BUS)
     private val busRoute9 = TransitFilterOptions.RouteShortName("9", TransitMode.BUS)
     private val trainMode = TransitFilterOptions.TransportMode(TransitMode.TRAIN)
+    // Past the Home row's cap: destinations rank last, and the standard departures offer more
+    // filters than the row holds (the pinning test checks it isn't in the row to begin with).
+    private val uptown = TransitFilterOptions.TripHeadsign("Uptown")
 
     // Standard type to return injected dependencies to inspect.
     private data class TestDependencies(
@@ -166,12 +170,26 @@ class FilterViewModelTest {
         val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
         val homeViewModel = HomeViewModel(transitInfo)
         val vm = FilterViewModel(transitInfo)
+        assertFalse(uptown in homeViewModel.rowFilters.value)
 
-        vm.toggleStaged(busRoute370)
+        vm.toggleStaged(uptown)
         vm.applyStaging()
-        homeViewModel.toggleFilterForBusStops(busRoute370) // deselect it again on Home
+        homeViewModel.toggleFilterForBusStops(uptown) // deselect it again on Home
 
-        assertTrue(busRoute370 in homeViewModel.rowFilters.value)
+        assertTrue(uptown in homeViewModel.rowFilters.value)
+    }
+
+    @Test
+    fun `resetting filters on Home drops the pinned ones from its row`() = runTest(rule.dispatcher) {
+        val transitInfo = buildTransitInfo(FakeStaticGtfsSource(listOf(stop), standardDepartures, calendar))
+        val homeViewModel = HomeViewModel(transitInfo)
+        val vm = FilterViewModel(transitInfo)
+
+        vm.toggleStaged(uptown)
+        vm.applyStaging()
+        homeViewModel.onFilterRowButtonClicked() // something is selected, so this resets
+
+        assertFalse(uptown in homeViewModel.rowFilters.value)
     }
 
     @Test
