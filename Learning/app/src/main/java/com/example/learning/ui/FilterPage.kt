@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,8 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.example.learning.AppViewModelProvider
 import com.example.learning.designsystem.BackHeader
 import com.example.learning.filters.FilterChipLabel
 import com.example.learning.filters.FilterNavEvent
@@ -50,21 +49,20 @@ import com.example.learning.filters.TransitFilterOptions
  */
 @Composable
 fun FilterScreen(
-    navController: NavController,
-    viewModel: FilterViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    viewModel: FilterViewModel,
+    onNavigate: (FilterNavEvent) -> Unit,
 ) {
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val selectedFilterTab by viewModel.selectedFilterTab.collectAsStateWithLifecycle()
     val visibleOptions by viewModel.visibleOptions.collectAsStateWithLifecycle()
     val stagedFilters by viewModel.stagedFilters.collectAsStateWithLifecycle()
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
 
     // Re-arm the "navigate once" latch each time this screen is shown.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
 
     LaunchedEffect(Unit) {
-        viewModel.navEvents.collect { event ->
-            if (event is FilterNavEvent.PopBack) navController.popBackStack()
-        }
+        viewModel.navEvents.collect { currentOnNavigate(it) }
     }
 
     FilterScreenContent(

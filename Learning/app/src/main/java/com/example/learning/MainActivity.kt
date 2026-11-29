@@ -46,6 +46,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.learning.designsystem.LoadingScreen
 import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
+import com.example.learning.filters.FilterNavEvent
 import com.example.learning.stops.PickStopNavEvent
 import com.example.learning.stops.PickStopScreen
 import com.example.learning.trips.TripsNavEvent
@@ -249,7 +250,11 @@ fun HomeNavHost(
                 )
             }
         ) {
-            FilterScreen(navController)
+            FilterScreen(viewModel(factory = AppViewModelProvider.Factory)) { event ->
+                when (event) {
+                    FilterNavEvent.PopBack -> navController.popBackStack()
+                }
+            }
         }
     }
 
