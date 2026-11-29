@@ -81,16 +81,19 @@ directory missing from its list):
 - `navigation` — `LatchedNavigationEvents`, used by every screen's ViewModel
 - `platform` — the device seams (clock + `AGENCY_TIME_ZONE`, location + `LatLon`, foreground, files)
 - `departures` — `TransitMode`, the undated timetable, `ServiceCalendar`, `departuresFrom`, GTFS time
-- `stops` — globbed stops, `closestTo`
+- `trips` — `TripsStore`, `TripsViewModel`: a trip's stops
+- `stops` — globbed stops, `closestTo`, `PickStopStore`, `PickStopViewModel`
 - `filters` — `TransitFilterOptions`, `applicableFilters`, `FilterSelection` (the committed and pinned filters, one per app), `FilterViewModel`
 - `realtime` — the feed, its decoding, the merge onto departures
 - `savedstops` — `SavedStopEntry` (the stored form), `SavedStop`, `SavedStopsStore`, `SavedStopsViewModel`
+- `home` — `HomeStore`, `HomeViewModel`: the focused stop's departures
 - `settings` — `SettingsSource`, the saved-stops JSON format
 - `gtfsdb` — Room, database files, validation and bootstrap, the release download, the static
   repository and its fake: the app's half of the converter contract
 
-Still horizontal (2026-11-29): `TransitInfo`, `AppViewModelProvider`, the Home, PickStop and Trips
-ViewModels in the root, and every screen in `ui/`. **How a ViewModel joins its slice:** it takes
+The root holds only wiring (2026-11-29): `TransitInfo` (implements each slice's `…Store`),
+`AppViewModelProvider` (with `homeViewModel`/`filterViewModel`, which tests call too), the app and
+startup, `MainActivity`. Every screen is still in `ui/`. **How a ViewModel joins its slice:** it takes
 only what its slice or the ones beneath provide (`FilterViewModel` takes `FilterSelection` and a
 flow). Where the implementation needs a slice above (the static DB in `gtfsdb`, `settings`), the
 slice declares the interface and `TransitInfo`, the root's wiring, implements it
@@ -110,7 +113,7 @@ Slices (platform, gtfsdb, realtime, settings, …)  →  TransitInfo  →  ViewM
 
 - **`ApplicationRepos`** (`Application.kt`) is the manually-wired DI container, held by `LearningApplication`. There is no DI framework — dependencies are constructed by hand and passed down. `MainActivity` asks for location permission if it isn't already granted, then calls `repos.startup.start(locationGranted)` — on every creation, since `AppStartup` (application-scoped, idempotent) bootstraps only once. Without location the app still runs; the user searches for a stop. The UI shows `LoadingScreen` until `startup.loaded` flips true.
 - **`TransitInfo`** (`TransitInfo.kt`) is the domain layer that merges static schedule + realtime + location + settings into `StateFlow`s that ViewModels consume. It owns the reactive pipeline: `currentMinute` ticks each minute; `closestBusStops`, `focusedBusStop`, `schedule` (the focused stop's undated timetable + `ServiceCalendar`), `filtersForBusStop` and `filterIndex` are all derived flows. Filters come from the whole timetable, never a page of departures. The realtime overlay is keyed by `(tripId, stopId)` and joined onto stitched departures as a nullable field (`StopTimesRecordWithRealtime`, via `withRealtime`) — null means "no realtime info yet", and only a trip's first (nearest) run gets it.
-- **ViewModels** (`HomeViewModel`, `PickStopViewModel`, `TripsViewModel`) are thin; they mostly re-expose `TransitInfo` flows and hold UI-local state (filter staging, search query). They're created via `AppViewModelProvider.Factory`.
+- **ViewModels** (one per screen, in its slice) are thin; they mostly re-expose their `…Store`'s flows and hold UI-local state (filter staging, search query). They're created via `AppViewModelProvider.Factory`.
 
 ### Navigation
 
