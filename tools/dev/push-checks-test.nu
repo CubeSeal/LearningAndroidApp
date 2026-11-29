@@ -51,6 +51,17 @@ def main [] {
                 assert equal (working-copy-problems $bookmarks) ["old-branch isn't at the working copy's parent, so the tests wouldn't cover it"]
             }
         }
+        {
+            name: "a lint run that found nothing has no problems"
+            run: {|| assert equal (lint-problems [{file: "app/B.kt", errors: []}]) [] }
+        }
+        {
+            name: "an unused import is refused, by file and line"
+            run: {||
+                let files = [{file: "app/B.kt", errors: [{line: 5, column: 1, message: "Unused import", rule: "standard:no-unused-imports"}]}]
+                assert equal (lint-problems $files) ["app/B.kt:5: Unused import"]
+            }
+        }
     ]
     let failed = $tests | each {|test|
         try { do $test.run; print $"ok    ($test.name)"; null } catch {|e| print $"FAIL  ($test.name)\n      ($e.msg)"; $test.name }

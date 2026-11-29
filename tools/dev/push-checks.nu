@@ -19,6 +19,11 @@ export def test-run-problems [suites: table]: nothing -> list<string> {
     if $ran == 0 { ["no tests ran"] } else if $failed > 0 { [$"($failed) of ($ran) tests failed"] } else { [] }
 }
 
+# Problems ktlint found, from its JSON report: a row per file of file and errors (line, message).
+export def lint-problems [files: table]: nothing -> list<string> {
+    $files | each {|f| $f.errors | each {|e| $"($f.file):($e.line): ($e.message)" } } | flatten
+}
+
 # Tests run in the working copy, so they cover what's pushed only when the working copy is empty and
 # every bookmark being pushed points at its parent. [bookmarks] is a table row of name, at_parent.
 export def working-copy-problems [bookmarks: table, --working-copy-has-changes]: nothing -> list<string> {

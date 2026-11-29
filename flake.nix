@@ -54,6 +54,8 @@
             # Version control and the dev scripts in tools/dev/.
             pkgs.jujutsu
             pkgs.nushell
+            # `jj push` runs it for unused imports (.editorconfig enables only that rule).
+            pkgs.ktlint
           ];
 
           ANDROID_HOME = "${androidSdk}/libexec/android-sdk";

@@ -31,6 +31,13 @@ def main [...bookmarks: string, --dry-run] {
     let before_tests = (stack-problems $commits) ++ (working-copy-problems $marks --working-copy-has-changes=$working_copy_has_changes)
     if ($before_tests | is-not-empty) { refuse $before_tests }
 
+    print "Checking for unused imports..."
+    let report = mktemp -t ktlint.XXXXXX.json
+    do { ktlint --reporter=$"json,output=($report)" "Learning/app/src/**/*.kt" "tools/gtfs-converter/src/**/*.kt" } | complete | ignore
+    let lint = lint-problems (open --raw $report | from json)
+    rm $report
+    if ($lint | is-not-empty) { refuse ($lint ++ ["`ktlint --format` removes them"]) }
+
     print "Running the JVM tests on what's being pushed..."
     nu tools/dev/push-checks-test.nu
     do { cd Learning; ./gradlew testDebugUnitTest --rerun -q }

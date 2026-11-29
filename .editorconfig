@@ -1,0 +1,6 @@
+root = true
+
+# ktlint, run by `jj push`, checks one thing: unused imports. Every other standard rule is off.
+[*.{kt,kts}]
+ktlint_standard = disabled
+ktlint_standard_no-unused-imports = enabled
