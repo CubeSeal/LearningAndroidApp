@@ -21,7 +21,7 @@ object AppViewModelProvider {
         }
         initializer {
             val app = (this[APPLICATION_KEY] as LearningApplication)
-            FilterViewModel(app.repos.transitInfo)
+            filterViewModel(app.repos.transitInfo)
         }
         initializer {
             val app = (this[APPLICATION_KEY] as LearningApplication)
@@ -33,3 +33,8 @@ object AppViewModelProvider {
         }
     }
 }
+
+// The one place a FilterViewModel is built over the app's state, so the factory and the tests wire it
+// the same way.
+fun filterViewModel(transitInfo: TransitInfo) =
+    FilterViewModel(transitInfo.filterSelection, transitInfo.filtersForBusStop)

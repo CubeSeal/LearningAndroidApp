@@ -3,6 +3,7 @@ package com.example.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.learning.departures.TransitMode
+import com.example.learning.filters.FilterSelection
 import com.example.learning.filters.TransitFilterOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,20 +48,22 @@ private fun TransitFilterOptions.toFilterTab(): FilterTabs =
  * View Model for Filter Page
  *
  * Scoped to the Filter destination, so the staged selection lives exactly as long as the screen and
- * backing out discards it. Apply commits to [TransitInfo], which is where Home reads it from.
+ * backing out discards it. Apply commits to [selection], which is where Home reads it from.
  */
 class FilterViewModel(
-    private val transitInfo: TransitInfo
+    private val selection: FilterSelection,
+    // The focused stop's filters, each one distinguishing some of its departures from others.
+    availableFilters: StateFlow<Set<TransitFilterOptions>>,
 ) : ViewModel() {
     private val navigation = LatchedNavigationEvents<FilterNavEvent>()
     val navEvents: Flow<FilterNavEvent> = navigation.events
 
     // Seeded at construction, which is when the screen opens.
-    private val _stagedFilters = MutableStateFlow(transitInfo.filterSelection.selected.value)
+    private val _stagedFilters = MutableStateFlow(selection.selected.value)
     val stagedFilters: StateFlow<Set<TransitFilterOptions>> = _stagedFilters.asStateFlow()
 
     private val filterOptionsInTabs: StateFlow<Map<FilterTabs, List<TransitFilterOptions>>> =
-        transitInfo.filtersForBusStop
+        availableFilters
             .map { available -> available.groupBy { it.toFilterTab() }.mapValues { it.value.sorted() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
@@ -93,7 +96,7 @@ class FilterViewModel(
     fun resetStaging() { _stagedFilters.value = emptySet() }
     // Commit the staged selection and return to Home.
     fun applyStaging() {
-        transitInfo.filterSelection.applyFilters(_stagedFilters.value)
+        selection.applyFilters(_stagedFilters.value)
         navigate(FilterNavEvent.PopBack)
     }
     // The FilterPage's back button (discards the staged selection and returns).
