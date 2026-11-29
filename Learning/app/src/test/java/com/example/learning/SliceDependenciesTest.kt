@@ -6,7 +6,7 @@ import java.io.File
 
 class SliceDependenciesTest {
     // The vertical slices, lowest first. A slice may import only the slices before it here — never
-    // one after it, the root package (TransitInfo, the ViewModels) or ui/ — so any slice could be
+    // one after it, the root package (the wiring) or ui/ — so any slice could be
     // lifted out with just the slices beneath it. A new slice is added here, in its place.
     private val slicesLowestFirst = listOf(
         "navigation", "platform", "departures", "trips", "stops", "filters", "realtime", "savedstops", "home", "settings", "gtfsdb",
@@ -32,6 +32,17 @@ class SliceDependenciesTest {
             }
         }
         assertEquals(emptyList<String>(), upwardImports)
+    }
+
+    // The root wires the slices together and holds no domain code of its own, so anything new here
+    // belongs in a slice instead.
+    @Test
+    fun `the root holds only the app's wiring`() {
+        val rootFiles = sources.listFiles { f -> f.isFile }!!.map { it.name }.toSet()
+        assertEquals(
+            setOf("Application.kt", "AppStartup.kt", "AppViewModelProvider.kt", "MainActivity.kt", "TransitInfo.kt"),
+            rootFiles,
+        )
     }
 
     @Test
