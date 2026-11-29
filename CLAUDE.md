@@ -55,10 +55,8 @@ The dev scripts' own tests: `nu tools/dev/push-checks-test.nu`.
 **Dev environment (Nix).** `flake.nix` provides a dev shell with Android Studio, the Android SDK, JDK 17 (sets `JAVA_HOME`, used by the Gradle CLI), and `kotlin-language-server`; `.envrc` (`use flake`) loads it via direnv. There is **no** `nix flake check` / hermetic build — Android + Gradle need network for dependency resolution, which the nix sandbox forbids.
 
 **Gotchas.** The shell is zsh: an unquoted `$VAR` holding several paths is **not** split into
-words, so pipe a file list (`grep -rlZ … | xargs -0 …`) rather than holding it. **`sed` is denied**
-(`.claude/settings.json`): a line-number `sed` that misses still succeeds, and one shipped that way.
-Edit files with the Edit tool, whose exact-text match fails loudly; unused imports go with
-`ktlint --format` (`jj push` refuses them). Don't grep raw Gradle output for "Tests:" to decide
+words, so pipe a file list (`grep -rlZ … | xargs -0 …`) rather than holding it. `sed` is denied
+(see `../CLAUDE.md`); unused imports go with `ktlint --format` (`jj push` refuses them). Don't grep raw Gradle output for "Tests:" to decide
 anything — an up-to-date test task runs nothing and prints nothing; use `--rerun`, or `jj push`,
 which counts the result files. Measured (2026-11-28): JVM suite ~5 s warm (~30 s after a toolchain
 change), the device tests 33–51 s (~63 s after one), a cold first build ~5 min. A loop much slower
