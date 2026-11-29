@@ -48,7 +48,7 @@ import com.example.learning.BackHeader
 import com.example.learning.EmptyScreen
 import com.example.learning.LoadingScreen
 import com.example.learning.departures.StopTimesRecord
-import com.example.learning.departures.printTime
+import com.example.learning.departures.timeLabel
 import com.example.learning.trips.ScrollTarget
 import com.example.learning.trips.TripHeader
 import com.example.learning.trips.TripsNavEvent
@@ -149,7 +149,7 @@ private fun TripsList(
 
                 StopRow(
                     busStopRecord = item,
-                    departureTime = printTime(item.departureTime, today),
+                    departureTime = timeLabel(item.departureTime, today),
                     isFirst = index == 0,
                     isLast = index == stopTimesByTrip.lastIndex,
                     isFocused = isFocused,

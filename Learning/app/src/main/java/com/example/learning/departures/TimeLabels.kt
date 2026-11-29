@@ -6,18 +6,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-fun printTime(timeToFormat: LocalDateTime, currentTime: LocalDate): String {
-    val timeStr = timeToFormat.format(DateTimeFormatter.ofPattern("h:mm a"))
-
+/** How a departure's [time] reads on screen, relative to [today]: "9:05 AM", "Tomorrow 1:30 AM", "Fri 6:15 PM", "17/03 8:00 AM". */
+fun timeLabel(time: LocalDateTime, today: LocalDate): String {
+    val clockTime = time.format(DateTimeFormatter.ofPattern("h:mm a"))
+    val date = time.toLocalDate()
     return when {
-        timeToFormat.toLocalDate() == currentTime -> timeStr
-        timeToFormat.toLocalDate() == currentTime.plusDays(1) -> "Tomorrow $timeStr"
-        timeToFormat.toLocalDate() < currentTime.plusWeeks(1) -> "${
-            timeToFormat.dayOfWeek.getDisplayName(
-                TextStyle.SHORT, Locale.getDefault()
-            )
-        } $timeStr"
-
-        else -> "${timeToFormat.format(DateTimeFormatter.ofPattern("dd/MM"))} $timeStr"
+        date == today -> clockTime
+        date == today.plusDays(1) -> "Tomorrow $clockTime"
+        date < today.plusWeeks(1) -> "${time.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} $clockTime"
+        else -> "${time.format(DateTimeFormatter.ofPattern("dd/MM"))} $clockTime"
     }
 }

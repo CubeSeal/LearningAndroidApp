@@ -79,7 +79,7 @@ import com.example.learning.LoadingScreen
 import com.example.learning.PickStop
 import com.example.learning.Trips
 import com.example.learning.departures.TransitMode
-import com.example.learning.departures.printTime
+import com.example.learning.departures.timeLabel
 import com.example.learning.filters.TransitFilterOptions
 import com.example.learning.filters.shortStandName
 import com.example.learning.home.DepartureTimeDisplay
@@ -411,7 +411,7 @@ fun LazyItemScope.BusCard(
                             // lands in the same vertical spot as the realtime row's second line, rather
                             // than centring higher.
                             Text(text = "", style = MaterialTheme.typography.titleMedium)
-                            ScheduledTimeText(printTime(scheduledDeparture, today), onDynamicContainer, superseded = false)
+                            ScheduledTimeText(timeLabel(scheduledDeparture, today), onDynamicContainer, superseded = false)
                         }
                         DepartureTimeDisplay.Cancelled, DepartureTimeDisplay.Skipped -> {
                             Text(
@@ -419,18 +419,18 @@ fun LazyItemScope.BusCard(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.error,
                             )
-                            ScheduledTimeText(printTime(scheduledDeparture, today), onDynamicContainer, superseded = true)
+                            ScheduledTimeText(timeLabel(scheduledDeparture, today), onDynamicContainer, superseded = true)
                         }
                         DepartureTimeDisplay.OnTime, DepartureTimeDisplay.Moved -> {
                             Text(
-                                text = printTime(record.effectiveDepartureTime, today),
+                                text = timeLabel(record.effectiveDepartureTime, today),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = onDynamicContainer
                             )
                             // Always reserve the scheduled-time line (empty when on time) so the
                             // predicted time aligns with the off-schedule and untracked rows.
                             ScheduledTimeText(
-                                if (timeDisplay == DepartureTimeDisplay.Moved) printTime(scheduledDeparture, today) else "",
+                                if (timeDisplay == DepartureTimeDisplay.Moved) timeLabel(scheduledDeparture, today) else "",
                                 onDynamicContainer,
                                 superseded = true,
                             )
