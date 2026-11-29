@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,11 +67,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.example.learning.AppViewModelProvider
-import com.example.learning.Filter
-import com.example.learning.PickStop
-import com.example.learning.Trips
 import com.example.learning.departures.ModeRoundel
 import com.example.learning.departures.timeLabel
 import com.example.learning.designsystem.EmptyScreen
@@ -92,9 +88,10 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HOMEScreen(
-    navController: NavController,
-    viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    viewModel: HomeViewModel,
+    onNavigate: (HomeNavEvent) -> Unit,
 ) {
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
     val focusedBusStop by viewModel.focusedBusStop.collectAsStateWithLifecycle()
     val followLocation by viewModel.followLocation.collectAsStateWithLifecycle()
     val associatedBusStopTimes by viewModel.associatedStopTimes.collectAsStateWithLifecycle()
@@ -119,13 +116,7 @@ fun HOMEScreen(
     }
     LaunchedEffect(Unit) { viewModel.snackbarMessages.collect { snackbarHostState.showSnackbar(it) } }
     LaunchedEffect(Unit) {
-        viewModel.navEvents.collect { event ->
-            when (event) {
-                HomeNavEvent.OpenPickStop -> navController.navigate(PickStop)
-                HomeNavEvent.OpenFilters -> navController.navigate(Filter)
-                is HomeNavEvent.OpenTrip -> navController.navigate(Trips(event.tripId, event.stopId, event.date))
-            }
-        }
+        viewModel.navEvents.collect { currentOnNavigate(it) }
     }
 
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")

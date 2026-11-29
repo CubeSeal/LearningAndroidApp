@@ -48,6 +48,7 @@ import com.example.learning.designsystem.TfNSWTheme
 import com.example.learning.designsystem.WonderHeader
 import com.example.learning.filters.FilterNavEvent
 import com.example.learning.filters.FilterScreen
+import com.example.learning.home.HomeNavEvent
 import com.example.learning.savedstops.SavedNavEvent
 import com.example.learning.savedstops.SavedStopsScreen
 import com.example.learning.stops.PickStopNavEvent
@@ -176,7 +177,15 @@ fun HomeNavHost(
         composable<Home>(
             exitTransition = { fadeOut(tween(slideDuration)) },
             popEnterTransition = { fadeIn(tween(slideDuration)) },
-        ) { HOMEScreen(navController) }
+        ) {
+            HOMEScreen(viewModel(factory = AppViewModelProvider.Factory)) { event ->
+                when (event) {
+                    HomeNavEvent.OpenPickStop -> navController.navigate(PickStop)
+                    HomeNavEvent.OpenFilters -> navController.navigate(Filter)
+                    is HomeNavEvent.OpenTrip -> navController.navigate(Trips(event.tripId, event.stopId, event.date))
+                }
+            }
+        }
 
         composable<Saved>(
             enterTransition = { fadeIn(tween(blinkDuration)) },
